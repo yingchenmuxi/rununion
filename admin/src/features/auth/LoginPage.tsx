@@ -1,47 +1,17 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { APP_NAME, DEMO_MODE } from '../../config';
-import { ADMIN_EMAIL, ADMIN_PASSWORD } from '../../data/mock/mockData';
-import { PLATFORM_EMAIL, PLATFORM_PASSWORD } from '../../data/mock/mockData';
+import { APP_NAME } from '../../config';
 import { Button, Field } from '../../components/ui/primitives';
 import { Icon, type IconName } from '../../components/ui/Icon';
 import { useToast } from '../../components/ui/Toast';
 import { useAuth } from './AuthContext';
 
-interface DemoAccount {
-  key: string;
-  label: string;
-  scope: string;
-  email: string;
-  password: string;
-  icon: IconName;
-}
-
-const demoAccounts: DemoAccount[] = [
-  {
-    key: 'owner',
-    label: '社团负责人',
-    scope: '康福外国语学校长跑社',
-    email: ADMIN_EMAIL,
-    password: ADMIN_PASSWORD,
-    icon: 'users',
-  },
-  {
-    key: 'platform',
-    label: '平台管理员',
-    scope: '全国社团与内容治理',
-    email: PLATFORM_EMAIL,
-    password: PLATFORM_PASSWORD,
-    icon: 'shield',
-  },
-];
-
 export function LoginPage() {
   const { user, login } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
-  const [email, setEmail] = useState(DEMO_MODE ? ADMIN_EMAIL : '');
-  const [password, setPassword] = useState(DEMO_MODE ? ADMIN_PASSWORD : '');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -73,7 +43,7 @@ export function LoginPage() {
         <div className="login-intro-copy">
           <span className="login-eyebrow">社团负责人 · 平台管理员</span>
           <h1>让每一次坚持，<br />都有地方被看见。</h1>
-          <p>社团后台负责成员、活动和记录；平台后台负责入驻、内容与风险。两个入口，一套对青少年更友好的秩序。</p>
+          <p>社团后台负责成员、活动和记录；平台后台负责入驻、内容与风险。手机端注册后由社团负责人审批入团，管理账号登录后进入各自的工作台。</p>
         </div>
         <ul className="login-features">
           <li><span><Icon name="users" size={17} /></span>社团名册、审批与训练记录</li>
@@ -82,7 +52,7 @@ export function LoginPage() {
         </ul>
         <div className="login-intro-foot">
           <span>青跑团 · 青少年长跑公益生态</span>
-          <span>V0.1 · 社团 + 平台</span>
+          <span>V0.3 · 多社团 · 真实数据</span>
         </div>
       </section>
 
@@ -99,11 +69,11 @@ export function LoginPage() {
               <input
                 id="login-email"
                 className="input"
-                type="email"
+                type="text"
                 autoComplete="username"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
-                placeholder="admin@qingrun.local"
+                placeholder="社团负责人或平台管理员账号"
                 required
               />
             </Field>
@@ -134,35 +104,6 @@ export function LoginPage() {
 
             <Button variant="primary" type="submit" loading={busy} className="login-submit">进入管理后台</Button>
           </form>
-
-          {DEMO_MODE ? (
-            <div className="demo-accounts">
-              {demoAccounts.map((account) => (
-                <div className="demo-account" key={account.key}>
-                  <div>
-                    <span className="demo-account-title">
-                      <Icon name={account.icon} size={13} />
-                      {account.label} · {account.scope}
-                    </span>
-                    <code>{account.email}</code>
-                    <code>{account.password}</code>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    type="button"
-                    onClick={() => {
-                      setEmail(account.email);
-                      setPassword(account.password);
-                      setError(null);
-                    }}
-                  >
-                    填入账号
-                  </Button>
-                </div>
-              ))}
-            </div>
-          ) : null}
 
           <p className="login-footnote">社团后台只查看社团可见的跑步记录；平台后台仅限授权管理员，所有管理操作写入审计日志。</p>
         </div>

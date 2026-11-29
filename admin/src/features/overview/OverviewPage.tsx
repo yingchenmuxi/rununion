@@ -163,7 +163,7 @@ export function OverviewPage() {
                     <strong>{activity.title}</strong>
                     <p>{activity.detail}</p>
                   </div>
-                  <small>{activity.time}</small>
+                  <small>{relativeTime(activity.time)}</small>
                 </div>
               ))}
             </div>

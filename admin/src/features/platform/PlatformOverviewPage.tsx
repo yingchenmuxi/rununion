@@ -47,7 +47,7 @@ export function PlatformOverviewPage() {
     <>
       <PageHeader
         title="全国社团，今天在发生什么？"
-        description="先看需要平台介入的事，再看整体运行情况。当前为空状态，接入真实数据后会显示各社团汇总。"
+        description="先看需要平台介入的事，再看整体运行情况。数据来自各社团服务器，实时汇总。"
         actions={<Link to="/platform/moderation"><Button variant="secondary" icon="flag">处理举报</Button></Link>}
       />
 

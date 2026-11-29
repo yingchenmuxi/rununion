@@ -59,8 +59,8 @@ export function PlatformSystemPage() {
     event?.preventDefault();
     setBusy(true);
     try {
-      await platformRepository.createAccount(form);
-      toast('管理员账号已创建。V0.1 只写入账号记录，不会发送邀请邮件。');
+      const account = await platformRepository.createAccount(form);
+      toast('管理员账号已创建。初始密码：' + (account.initialPassword || '未返回') + '（仅显示一次，请立即保存）');
       setCreating(false);
       setForm({ name: '', email: '', role: 'ops' });
       await load();
@@ -144,7 +144,7 @@ export function PlatformSystemPage() {
                   <li><span className="check-ok"><Icon name="check" size={13} /></span><div><strong>超级管理员</strong><p>可管理账号、社团、用户、内容、记录与举报。不能停用最后一个启用中的超级管理员。</p></div></li>
                   <li><span className="check-ok"><Icon name="check" size={13} /></span><div><strong>运营管理员</strong><p>V0.1 与超级管理员同权限，方便小团队协作；后续再拆审核、客服、只读等角色。</p></div></li>
                   <li><span className="check-ok"><Icon name="check" size={13} /></span><div><strong>操作留痕</strong><p>社团状态、用户状态、内容上下线、记录更正、举报处理、账号变更均写入日志。</p></div></li>
-                  <li><span className="check-warn"><Icon name="alert" size={13} /></span><div><strong>V0.1 限制</strong><p>新增账号不会发邀请邮件，也不在本页设置密码；正式版接入邮箱验证与首次登录改密。</p></div></li>
+                  <li><span className="check-warn"><Icon name="alert" size={13} /></span><div><strong>密码交接</strong><p>新增账号时生成一次性初始密码，仅显示一次；请通过安全渠道转交，并尽快修改。</p></div></li>
                 </ul>
               </Card>
 
@@ -195,7 +195,7 @@ export function PlatformSystemPage() {
       <Modal
         open={creating}
         title="新增平台管理员"
-        description="创建后账号即启用。V0.1 不会发送邮件，也不会生成密码。"
+        description="创建后账号即启用，系统会生成一次性初始密码，请立即转交并提醒对方修改。"
         onClose={() => setCreating(false)}
         footer={(
           <>

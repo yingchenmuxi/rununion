@@ -98,7 +98,7 @@ export default function NotificationsScreen() {
       ) : (
         <View>
           {rows.map((item) => {
-            const meta = NOTIFICATION_META[item.type];
+            const meta = NOTIFICATION_META[item.type] ?? { glyph: '讯', label: '消息', tone: 'neutral' as const };
             const tone = notificationTone(item);
             return (
               <Card key={item.id} onPress={() => void open(item)} style={[styles.messageCard, !item.readAt && styles.unreadCard]}>
@@ -126,7 +126,7 @@ export default function NotificationsScreen() {
         </View>
       )}
 
-      <Text style={styles.footnote}>消息覆盖活动和公告事件，不做真实推送；刷新后仍会保留在当前演示数据里。</Text>
+      <Text style={styles.footnote}>消息覆盖活动和公告事件，暂不做真实推送；换设备登录仍可查看。</Text>
       <DemoNote />
     </Screen>
   );

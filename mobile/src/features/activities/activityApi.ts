@@ -1,3 +1,4 @@
+import { authHeaders } from '@/lib/session';
 import type { ApiActivity, ActivitySignup } from './activityData';
 
 const API_BASE = (process.env.EXPO_PUBLIC_ACTIVITY_API || 'http://127.0.0.1:8090/api').replace(/\/$/, '');
@@ -19,11 +20,11 @@ async function request<T>(path: string, init?: { method?: string; body?: string 
   try {
     response = await fetch(API_BASE + path, {
       method: init?.method ?? 'GET',
-      headers: init?.body ? { 'Content-Type': 'application/json' } : undefined,
+      headers: { ...(init?.body ? { 'Content-Type': 'application/json' } : {}), ...authHeaders() },
       body: init?.body,
     });
   } catch {
-    throw new ActivityApiError(0, 'network', '连不上演示数据服务，请确认 Mock API 已启动。');
+    throw new ActivityApiError(0, 'network', '连不上服务器，请检查网络后重试。');
   }
 
   const payload = (await response.json().catch(() => null)) as
@@ -34,7 +35,7 @@ async function request<T>(path: string, init?: { method?: string; body?: string 
     throw new ActivityApiError(
       response.status,
       payload?.code ?? 'bad_request',
-      payload?.error ?? '演示数据服务返回了错误。',
+      payload?.error ?? '服务器返回了错误。',
     );
   }
   return payload as T;

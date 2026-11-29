@@ -157,6 +157,23 @@ export interface PlatformClub {
   guardianConsent: boolean;
 }
 
+export interface NewPlatformClubInput {
+  name: string;
+  school: string;
+  province: string;
+  city: string;
+  kind: ClubKind;
+  description?: string;
+  ownerName: string;
+  ownerEmail: string;
+}
+
+export interface CreatedPlatformClub {
+  club: PlatformClub;
+  owner: { id: string; name: string; email: string };
+  initialPassword: string;
+}
+
 export type PlatformUserStatus = 'active' | 'pending' | 'suspended' | 'left';
 export type PlatformAgeGroup = '14–15' | '16–17' | '18–20' | '未填写';
 
@@ -225,6 +242,7 @@ export interface PlatformAccount {
   status: PlatformAccountStatus;
   lastLoginAt: string;
   createdAt: string;
+  initialPassword?: string;
 }
 
 export interface PlatformAuditLog {

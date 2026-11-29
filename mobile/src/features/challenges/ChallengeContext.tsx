@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 
-import { DEMO_MEMBER_ID } from '@/features/activities/activityData';
+import { useAuth } from '@/features/auth/AuthContext';
 import type { MemberChallenge } from './challengeData';
 import { fetchMemberChallenges } from './challengeApi';
 
@@ -24,22 +24,29 @@ type ChallengeContextValue = {
 const ChallengeContext = createContext<ChallengeContextValue | undefined>(undefined);
 
 export function ChallengeProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  const memberId = user?.id || '';
   const [challenges, setChallenges] = useState<MemberChallenge[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const refresh = useCallback(async () => {
+    if (!memberId) {
+      setChallenges([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError('');
     try {
-      const rows = await fetchMemberChallenges(DEMO_MEMBER_ID);
+      const rows = await fetchMemberChallenges(memberId);
       setChallenges(rows);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '挑战加载失败。');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [memberId]);
 
   useEffect(() => {
     void refresh();

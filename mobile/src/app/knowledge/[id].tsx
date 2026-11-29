@@ -46,7 +46,7 @@ export default function KnowledgeDetailScreen() {
         <Pressable onPress={goBack} hitSlop={10}>
           <Text style={styles.backText}>‹ 返回知识库</Text>
         </Pressable>
-        <Text style={styles.backMeta}>演示文章</Text>
+        <Text style={styles.backMeta}>训练笔记</Text>
       </View>
 
       <View style={styles.head}>
@@ -96,7 +96,7 @@ export default function KnowledgeDetailScreen() {
         onPress={() => toggleSaved(article.id)}
         style={styles.saveButton}
       />
-      <Text style={styles.saveNote}>收藏只保存在本次演示中，刷新后会恢复初始状态。</Text>
+      <Text style={styles.saveNote}>收藏保存在本机，换设备登录暂不同步。</Text>
 
       {relatedArticles.length > 0 ? (
         <>

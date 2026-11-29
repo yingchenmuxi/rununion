@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
+import { useAuth } from '@/features/auth/AuthContext';
 import {
   compareActivityDate,
-  DEMO_MEMBER_ID,
   isActiveSignup,
   mapActivity,
   type Activity,
@@ -13,7 +13,6 @@ import {
   cancelActivitySignup,
   createActivitySignup,
   fetchMemberActivities,
-  resetActivityDemo,
 } from './activityApi';
 
 export type SignupResult = 'joined' | 'already' | 'full' | 'closed' | 'error';
@@ -36,28 +35,34 @@ type ActivityContextValue = {
   signupCount: (activity: Activity) => number;
   signup: (id: string) => Promise<SignupResult>;
   cancelSignup: (id: string) => Promise<boolean>;
-  resetDemo: () => Promise<void>;
 };
 
 const ActivityContext = createContext<ActivityContextValue | undefined>(undefined);
 
 export function ActivityProvider({ children }: { children: ReactNode }) {
+  const { user, clubName } = useAuth();
+  const memberId = user?.id || '';
   const [activities, setActivities] = useState<Activity[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const refresh = useCallback(async () => {
+    if (!memberId) {
+      setActivities([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError('');
     try {
-      const rows = await fetchMemberActivities(DEMO_MEMBER_ID);
-      setActivities(rows.map(mapActivity));
+      const rows = await fetchMemberActivities(memberId);
+      setActivities(rows.map((row) => mapActivity(row, clubName || '我的跑团')));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '活动数据加载失败。');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [clubName, memberId]);
 
   useEffect(() => {
     void refresh();
@@ -88,8 +93,9 @@ export function ActivityProvider({ children }: { children: ReactNode }) {
       .sort((a, b) => b.dateISO.localeCompare(a.dateISO) || b.startTime.localeCompare(a.startTime));
 
     const signup = async (id: string): Promise<SignupResult> => {
+      if (!memberId) return 'error';
       try {
-        await createActivitySignup(id, DEMO_MEMBER_ID);
+        await createActivitySignup(id, memberId);
         await refresh();
         return 'joined';
       } catch (cause) {
@@ -112,11 +118,6 @@ export function ActivityProvider({ children }: { children: ReactNode }) {
       }
     };
 
-    const resetDemo = async () => {
-      await resetActivityDemo();
-      await refresh();
-    };
-
     return {
       activities,
       upcomingActivities,
@@ -135,9 +136,8 @@ export function ActivityProvider({ children }: { children: ReactNode }) {
       signupCount,
       signup,
       cancelSignup,
-      resetDemo,
     };
-  }, [activities, error, loading, refresh]);
+  }, [activities, error, loading, refresh, memberId]);
 
   return <ActivityContext.Provider value={value}>{children}</ActivityContext.Provider>;
 }

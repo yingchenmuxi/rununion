@@ -1,11 +1,14 @@
+import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { APP_NAME, CLUB_NAME, DEMO_MODE, NAV_ITEMS } from '../../config';
+import { APP_NAME, NAV_ITEMS } from '../../config';
 import { useAuth } from '../../features/auth/AuthContext';
 import { Avatar, Button } from '../ui/primitives';
 import { Icon } from '../ui/Icon';
+import { ChangePasswordDialog } from './ChangePasswordDialog';
 
 export function AdminLayout() {
   const { user, logout } = useAuth();
+  const [passwordOpen, setPasswordOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const current = NAV_ITEMS.find((item) => (item.to === '/' ? location.pathname === '/' : location.pathname.startsWith(item.to)));
@@ -28,7 +31,7 @@ export function AdminLayout() {
 
         <div className="club-chip">
           <span>当前社团</span>
-          <strong>{CLUB_NAME}</strong>
+          <strong>{user?.clubName || '正在加载社团'}</strong>
         </div>
 
         <nav className="admin-nav" aria-label="管理后台导航">
@@ -48,9 +51,9 @@ export function AdminLayout() {
         <div className="sidebar-foot">
           <div className="sidebar-note">
             <Icon name="shield" size={16} />
-            <span>{DEMO_MODE ? '当前为空白数据模式' : '数据来自 PocketBase'}</span>
+            <span>数据保存在社团自己的服务器</span>
           </div>
-          <div className="sidebar-version">V0.1 · 社团运营</div>
+          <div className="sidebar-version">V0.3 · 社团运营</div>
         </div>
       </aside>
 
@@ -66,6 +69,7 @@ export function AdminLayout() {
               <Avatar name={user?.name ?? '管'} size="sm" tone="coral" />
               <span>{user?.name ?? '管理员'}</span>
             </div>
+            <Button variant="ghost" size="sm" icon="lock" onClick={() => setPasswordOpen(true)}>修改密码</Button>
             <Button variant="ghost" size="sm" icon="logout" onClick={handleLogout}>退出</Button>
           </div>
         </header>
@@ -74,6 +78,7 @@ export function AdminLayout() {
           <Outlet />
         </main>
       </div>
+      <ChangePasswordDialog open={passwordOpen} onClose={() => setPasswordOpen(false)} />
     </div>
   );
 }

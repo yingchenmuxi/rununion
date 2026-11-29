@@ -59,10 +59,6 @@ export type Activity = ApiActivity & {
   notice: string;
 };
 
-export const CLUB_NAME = '康福外国语学校长跑社';
-export const CLUB_SHORT = '康福长跑社';
-export const DEMO_MEMBER_ID = 'm-001';
-
 export const SIGNUP_LABELS: Record<SignupStatus, string> = {
   pending: '待团长确认',
   approved: '已报名',
@@ -75,11 +71,11 @@ export function isActiveSignup(status: SignupStatus | null | undefined) {
   return status === 'pending' || status === 'approved' || status === 'attended' || status === 'absent';
 }
 
-export function mapActivity(raw: ApiActivity): Activity {
+export function mapActivity(raw: ApiActivity, clubName = '我的跑团'): Activity {
   return {
     ...raw,
-    club: CLUB_NAME,
-    clubShort: CLUB_SHORT,
+    club: clubName,
+    clubShort: clubName,
     dateISO: raw.date,
     paceHint: raw.intensity,
     checklist: raw.preparation ?? [],

@@ -100,7 +100,7 @@ export default function AnnouncementsScreen() {
         </View>
       )}
 
-      <Text style={styles.footnote}>公告和站内消息都来自本地 Mock 数据，不接真实推送；刷新后仍会保留在当前演示数据里。</Text>
+      <Text style={styles.footnote}>公告和站内消息来自服务器，换设备登录同一账号仍可查看；暂不做真实推送。</Text>
       <DemoNote />
     </Screen>
   );

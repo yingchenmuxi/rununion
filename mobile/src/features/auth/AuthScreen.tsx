@@ -1,78 +1,52 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { Card, DemoNote, Pill, PrimaryButton, Screen } from '@/components/qingrun-ui';
-import { colors, mock, radius, space } from '@/constants/qingrun';
-import { DEMO_INVITE, DEMO_PASSWORD, DEMO_USERNAME, useAuth } from '@/features/auth/AuthContext';
-import { validateInviteCode } from '@/features/auth/memberApi';
+import { Card, Pill, PrimaryButton, Screen } from '@/components/qingrun-ui';
+import { colors, radius, space } from '@/constants/qingrun';
+import { useAuth } from '@/features/auth/AuthContext';
 
 const GRADES = ['初三', '高一', '高二', '高三', '大学/其他'];
 
-type Mode = 'login' | 'join';
+type Mode = 'login' | 'register';
 
 export function AuthScreen() {
-  const { login, requestJoin, application } = useAuth();
-  const retry = application?.status === 'rejected' ? application : null;
-  const [mode, setMode] = useState<Mode>(retry ? 'join' : 'login');
-  const [loginName, setLoginName] = useState('');
-  const [loginPassword, setLoginPassword] = useState('');
-  const [loginError, setLoginError] = useState('');
-  const [joinStep, setJoinStep] = useState<'code' | 'profile'>(retry ? 'profile' : 'code');
-  const [invite, setInvite] = useState(retry ? DEMO_INVITE : '');
-  const [codeError, setCodeError] = useState('');
-  const [nickname, setNickname] = useState(retry?.nickname ?? '');
-  const [grade, setGrade] = useState(retry?.grade ?? '高一');
-  const [username, setUsername] = useState(retry?.username ?? '');
-  const [verifying, setVerifying] = useState(false);
-  const [joining, setJoining] = useState(false);
-  const [joinError, setJoinError] = useState('');
+  const { login, register } = useAuth();
+  const [mode, setMode] = useState<Mode>('login');
+  const [account, setAccount] = useState('');
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const [username, setUsername] = useState('');
+  const [grade, setGrade] = useState('高一');
+  const [confirm, setConfirm] = useState('');
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const switchMode = (next: Mode) => {
     setMode(next);
-    setLoginError('');
-    setJoinError('');
-    if (next === 'join') {
-      setJoinStep('code');
-      setCodeError('');
+    setError('');
+  };
+
+  const handleLogin = async () => {
+    setError('');
+    setSubmitting(true);
+    const message = await login(account, password);
+    if (message) {
+      setError(message);
+      setSubmitting(false);
     }
   };
 
-  const handleLogin = () => {
-    setLoginError('');
-    const error = login(loginName, loginPassword);
-    if (error) setLoginError(error);
-  };
-
-  const handleVerifyCode = async () => {
-    setCodeError('');
-    const code = invite.trim().toUpperCase();
-    if (!code) {
-      setCodeError('请先填写社长给你的邀请码。');
+  const handleRegister = async () => {
+    setError('');
+    if (password !== confirm) {
+      setError('两次输入的密码不一致。');
       return;
     }
-    setVerifying(true);
-    try {
-      await validateInviteCode(code);
-      setInvite(code);
-      setJoinStep('profile');
-    } catch (error) {
-      setCodeError(error instanceof Error ? error.message : '邀请码验证失败，请稍后再试。');
-    } finally {
-      setVerifying(false);
-    }
-  };
-
-  const handleJoin = async () => {
-    setJoinError('');
-    if (nickname.trim().length < 2) {
-      setJoinError('昵称至少 2 个字，方便社团里的同学认识你。');
-      return;
-    }
-    setJoining(true);
-    const error = await requestJoin({ nickname, grade, username, inviteCode: invite });
-    if (error) {
-      setJoinError(error);
-      setJoining(false);
+    setSubmitting(true);
+    const message = await register({ name, username, password, grade });
+    if (message) {
+      setError(message);
+      setSubmitting(false);
     }
   };
 
@@ -84,14 +58,14 @@ export function AuthScreen() {
         </View>
         <View>
           <Text style={styles.brandName}>青跑团</Text>
-          <Text style={styles.brandClub}>{mock.club.name}</Text>
+          <Text style={styles.brandClub}>青少年公益长跑</Text>
         </View>
       </View>
 
       <View style={styles.hero}>
-        <Text style={styles.kicker}>北京 · 青少年长跑</Text>
-        <Text style={styles.title}>先入团，<Text style={styles.titleAccent}>再一起跑。</Text></Text>
-        <Text style={styles.subtitle}>记录成长，不制造内卷。每一次坚持，都值得被看见。</Text>
+        <Text style={styles.kicker}>跑步 · 成长 · 公益</Text>
+        <Text style={styles.title}>先跑起来，<Text style={styles.titleAccent}>再一起走远。</Text></Text>
+        <Text style={styles.subtitle}>记录每一次坚持，找到身边的跑团。不追速度，只记录成长。</Text>
       </View>
 
       <Card style={styles.card}>
@@ -102,22 +76,22 @@ export function AuthScreen() {
             <Text style={[styles.segmentText, mode === 'login' && styles.segmentTextActive]}>登录</Text>
           </Pressable>
           <Pressable
-            onPress={() => switchMode('join')}
-            style={[styles.segmentButton, mode === 'join' && styles.segmentButtonActive]}>
-            <Text style={[styles.segmentText, mode === 'join' && styles.segmentTextActive]}>我有邀请码</Text>
+            onPress={() => switchMode('register')}
+            style={[styles.segmentButton, mode === 'register' && styles.segmentButtonActive]}>
+            <Text style={[styles.segmentText, mode === 'register' && styles.segmentTextActive]}>注册</Text>
           </Pressable>
         </View>
 
         {mode === 'login' ? (
           <View style={styles.form}>
             <Text style={styles.formTitle}>回到跑道</Text>
-            <Text style={styles.formHint}>用用户名和密码登录。忘记密码请找社长重置。</Text>
+            <Text style={styles.formHint}>用用户名或邮箱登录。忘记密码请联系社团负责人重置。</Text>
 
-            <Text style={styles.label}>用户名</Text>
+            <Text style={styles.label}>用户名或邮箱</Text>
             <TextInput
-              value={loginName}
-              onChangeText={setLoginName}
-              placeholder="输入用户名"
+              value={account}
+              onChangeText={setAccount}
+              placeholder="输入用户名或邮箱"
               placeholderTextColor={colors.muted}
               autoCapitalize="none"
               autoCorrect={false}
@@ -126,93 +100,47 @@ export function AuthScreen() {
 
             <Text style={styles.label}>密码</Text>
             <TextInput
-              value={loginPassword}
-              onChangeText={setLoginPassword}
+              value={password}
+              onChangeText={setPassword}
               placeholder="输入密码"
               placeholderTextColor={colors.muted}
               secureTextEntry
               style={styles.input}
             />
 
-            {loginError ? <Text style={styles.error}>{loginError}</Text> : null}
-
-            <PrimaryButton label="进入跑团" onPress={handleLogin} style={styles.submit} />
-
-            <View style={styles.demoBox}>
-              <Text style={styles.demoTitle}>本地演示账号</Text>
-              <Text style={styles.demoText}>
-                {DEMO_USERNAME} / {DEMO_PASSWORD}
-              </Text>
-              <Pressable
-                onPress={() => {
-                  setLoginName(DEMO_USERNAME);
-                  setLoginPassword(DEMO_PASSWORD);
-                  setLoginError('');
-                }}
-                hitSlop={8}>
-                <Text style={styles.demoFill}>填入演示账号</Text>
-              </Pressable>
-            </View>
-          </View>
-        ) : joinStep === 'code' ? (
-          <View style={styles.form}>
-            <Text style={styles.formTitle}>找到你的跑团</Text>
-            <Text style={styles.formHint}>邀请码由社长在管理后台生成，一个码对应一个社团。</Text>
-
-            <Text style={styles.label}>邀请码</Text>
-            <TextInput
-              value={invite}
-              onChangeText={setInvite}
-              placeholder="例如 KANGFU-2026"
-              placeholderTextColor={colors.muted}
-              autoCapitalize="characters"
-              autoCorrect={false}
-              style={styles.input}
-            />
-
-            {codeError ? <Text style={styles.error}>{codeError}</Text> : null}
+            {error ? <Text style={styles.error}>{error}</Text> : null}
 
             <PrimaryButton
-              label={verifying ? '正在验证…' : '验证邀请码'}
-              onPress={handleVerifyCode}
-              disabled={verifying}
+              label={submitting ? '正在登录…' : '进入青跑团'}
+              onPress={() => void handleLogin()}
+              disabled={submitting}
               style={styles.submit}
             />
 
-            <Pressable
-              onPress={() => {
-                setInvite(DEMO_INVITE);
-                setCodeError('');
-              }}
-              hitSlop={8}>
-              <Text style={styles.demoFill}>填入演示邀请码 {DEMO_INVITE}</Text>
-            </Pressable>
-
-            <View style={styles.clubPreview}>
-              <View style={styles.clubMark}>
-                <Text style={styles.clubMarkText}>康</Text>
-              </View>
-              <View style={styles.clubInfo}>
-                <Text style={styles.clubName}>{mock.club.name}</Text>
-                <Text style={styles.clubMeta}>
-                  {mock.club.city} · {mock.club.members > 0 ? mock.club.members + ' 名成员' : '等待同学加入'} · 已认证
-                </Text>
-              </View>
-            </View>
+            <Text style={styles.formFootnote}>还没有账号？切换到「注册」，先创建自己的跑者档案。</Text>
           </View>
         ) : (
           <View style={styles.form}>
-            <View style={styles.verifiedRow}>
-              <Pill text="邀请码有效" tone="green" />
-              <Text style={styles.verifiedText}>接下来填写入团资料。</Text>
-            </View>
+            <Text style={styles.formTitle}>创建跑者档案</Text>
+            <Text style={styles.formHint}>注册后可以浏览跑团、申请加入，也可以先自己记录跑步。</Text>
 
             <Text style={styles.label}>昵称</Text>
             <TextInput
-              value={nickname}
-              onChangeText={setNickname}
+              value={name}
+              onChangeText={setName}
               placeholder="社团里怎么称呼你"
               placeholderTextColor={colors.muted}
+              style={styles.input}
+            />
+
+            <Text style={styles.label}>用户名</Text>
+            <TextInput
+              value={username}
+              onChangeText={setUsername}
+              placeholder="3–20 位小写字母、数字或下划线"
+              placeholderTextColor={colors.muted}
+              autoCapitalize="none"
+              autoCorrect={false}
               style={styles.input}
             />
 
@@ -228,36 +156,42 @@ export function AuthScreen() {
               ))}
             </View>
 
-            <Text style={styles.label}>用户名</Text>
+            <Text style={styles.label}>密码</Text>
             <TextInput
-              value={username}
-              onChangeText={setUsername}
-              placeholder="3–20 位小写字母、数字或下划线"
+              value={password}
+              onChangeText={setPassword}
+              placeholder="至少 8 位"
               placeholderTextColor={colors.muted}
-              autoCapitalize="none"
-              autoCorrect={false}
+              secureTextEntry
               style={styles.input}
             />
 
-            {joinError ? <Text style={styles.error}>{joinError}</Text> : null}
+            <Text style={styles.label}>确认密码</Text>
+            <TextInput
+              value={confirm}
+              onChangeText={setConfirm}
+              placeholder="再输入一次密码"
+              placeholderTextColor={colors.muted}
+              secureTextEntry
+              style={styles.input}
+            />
+
+            {error ? <Text style={styles.error}>{error}</Text> : null}
 
             <PrimaryButton
-              label={joining ? '正在提交申请…' : '提交入团申请'}
-              onPress={handleJoin}
-              disabled={joining}
+              label={submitting ? '正在注册…' : '注册并进入'}
+              onPress={() => void handleRegister()}
+              disabled={submitting}
               style={styles.submit}
             />
             <Text style={styles.formFootnote}>
-              提交后由社长在后台审批，审批结果会自动同步到这里。演示版不保存密码。
+              注册即表示你同意仅将资料用于跑团活动与成长记录。未满 18 岁参加线下活动需监护人知情同意。
             </Text>
           </View>
         )}
       </Card>
 
-      <Text style={styles.privacy}>
-        面向 14 岁以上青少年。演示版只在本机运行，不会上传真实资料。
-      </Text>
-      <DemoNote />
+      <Text style={styles.privacy}>青跑团 · 把每一次坚持，变成看得见的成长。</Text>
     </Screen>
   );
 }
@@ -270,81 +204,72 @@ function AuthBrand() {
       </View>
       <View>
         <Text style={styles.brandName}>青跑团</Text>
-        <Text style={styles.brandClub}>{mock.club.name}</Text>
+        <Text style={styles.brandClub}>青少年公益长跑</Text>
       </View>
     </View>
   );
 }
 
 export function PendingScreen() {
-  const { profile, application, refreshApplication, logout } = useAuth();
+  const { profile, pendingClubName, refreshApplication, logout } = useAuth();
   const name = profile?.nickname ?? '新同学';
+  const club = pendingClubName || '跑团';
 
   useEffect(() => {
-    if (!application?.id) return;
     const timer = setInterval(() => {
       void refreshApplication();
-    }, 2500);
+    }, 3000);
     return () => clearInterval(timer);
-  }, [application?.id, refreshApplication]);
+  }, [refreshApplication]);
 
   return (
     <Screen contentStyle={styles.screen}>
       <AuthBrand />
-
       <Card style={styles.pendingCard}>
         <View style={styles.pendingMark}>
-          <Text style={styles.pendingMarkText}>康</Text>
+          <Text style={styles.pendingMarkText}>待</Text>
         </View>
-        <Pill text="待社长审批" tone="gold" />
-        <Text style={styles.pendingTitle}>申请已提交</Text>
+        <Pill text="等待负责人审批" tone="gold" />
+        <Text style={styles.pendingTitle}>入团申请已提交</Text>
         <Text style={styles.pendingBody}>
-          {name + '，你的入团申请已经记下了。社长在后台通过后，这里会自动进入跑团首页。'}
+          {name + '，你申请加入「' + club + '」。负责人通过后，这里会自动进入跑团首页。'}
         </Text>
 
         <View style={styles.pendingSteps}>
           <View style={styles.pendingStep}>
             <Text style={styles.pendingStepNumber}>1</Text>
-            <Text style={styles.pendingStepText}>邀请码已验证，资料已提交给社长</Text>
+            <Text style={styles.pendingStepText}>账号已创建，资料已提交给负责人</Text>
           </View>
           <View style={styles.pendingStep}>
             <Text style={styles.pendingStepNumber}>2</Text>
-            <Text style={styles.pendingStepText}>社长在「成员」页看到你的申请</Text>
+            <Text style={styles.pendingStepText}>负责人会在后台「成员」页处理申请</Text>
           </View>
           <View style={styles.pendingStep}>
             <Text style={styles.pendingStepNumber}>3</Text>
-            <Text style={styles.pendingStepText}>通过后自动进入跑团，不用手动刷新</Text>
+            <Text style={styles.pendingStepText}>通过后自动进入，不需要手动刷新</Text>
           </View>
         </View>
 
-        <Text style={styles.statusHint}>正在自动检查审批结果 · 每 2.5 秒一次</Text>
+        <Text style={styles.statusHint}>正在自动检查审批结果 · 每 3 秒一次</Text>
         <PrimaryButton
           label="手动刷新审批状态"
           variant="outline"
-          onPress={() => {
-            void refreshApplication();
-          }}
+          onPress={() => void refreshApplication()}
           style={[styles.submit, styles.pendingButton]}
         />
-        <PrimaryButton label="返回登录" variant="outline" onPress={logout} style={[styles.secondary, styles.pendingButton]} />
+        <PrimaryButton label="退出登录" variant="outline" onPress={() => void logout()} style={[styles.secondary, styles.pendingButton]} />
       </Card>
-
-      <Text style={styles.privacy}>
-        审批结果来自本地共享 Mock 数据，不接真实账号，也不做真实推送。
-      </Text>
-      <DemoNote />
     </Screen>
   );
 }
 
 export function ApprovedScreen() {
-  const { profile, enterClub } = useAuth();
+  const { profile, clubName, enterClub } = useAuth();
   const name = profile?.nickname ?? '新同学';
 
   return (
     <Screen contentStyle={styles.screen}>
       <AuthBrand />
-
       <Card style={styles.pendingCard}>
         <View style={styles.pendingMark}>
           <Text style={styles.pendingMarkText}>通</Text>
@@ -352,44 +277,22 @@ export function ApprovedScreen() {
         <Pill text="已通过审批" tone="green" />
         <Text style={styles.pendingTitle}>欢迎加入跑团</Text>
         <Text style={styles.pendingBody}>
-          {name + '，社长已经通过你的入团申请。先去首页看看本周活动，第一次参加不用追配速。'}
+          {name + '，你已经是「' + (clubName || '跑团') + '」的成员。先去首页看看本周活动，第一次参加不用追配速。'}
         </Text>
-
-        <View style={styles.pendingSteps}>
-          <View style={styles.pendingStep}>
-            <Text style={styles.pendingStepNumber}>1</Text>
-            <Text style={styles.pendingStepText}>{mock.club.name} · {profile?.grade ?? '新成员'}</Text>
-          </View>
-          <View style={styles.pendingStep}>
-            <Text style={styles.pendingStepNumber}>2</Text>
-            <Text style={styles.pendingStepText}>用户名 @{profile?.username ?? 'newmember'}</Text>
-          </View>
-          <View style={styles.pendingStep}>
-            <Text style={styles.pendingStepNumber}>3</Text>
-            <Text style={styles.pendingStepText}>进团后可以先看活动，再决定报名哪一场</Text>
-          </View>
-        </View>
-
         <PrimaryButton label="进入跑团" onPress={enterClub} style={[styles.submit, styles.pendingButton]} />
       </Card>
-
-      <Text style={styles.privacy}>
-        演示版用本地共享数据模拟审批，不接真实账号；进团后仍使用社团演示数据。
-      </Text>
-      <DemoNote />
     </Screen>
   );
 }
 
 export function RejectedScreen() {
-  const { profile, application, startReapply, logout } = useAuth();
+  const { profile, reviewNote, startReapply, logout } = useAuth();
   const name = profile?.nickname ?? '新同学';
-  const reason = application?.reviewNote || '资料还不完整，请补充后重新申请。';
+  const reason = reviewNote || '资料还不完整，请补充后重新申请。';
 
   return (
     <Screen contentStyle={styles.screen}>
       <AuthBrand />
-
       <Card style={styles.pendingCard}>
         <View style={styles.pendingMark}>
           <Text style={styles.pendingMarkText}>退</Text>
@@ -397,24 +300,15 @@ export function RejectedScreen() {
         <Pill text="申请未通过" tone="coral" />
         <Text style={styles.pendingTitle}>这次先补充资料</Text>
         <Text style={styles.pendingBody}>
-          {name + '，社长看过了你的申请，这次没有通过。可以按下面的留言补充后再提交。'}
+          {name + '，负责人看过了你的申请，这次没有通过。可以按下面的留言补充后，再申请加入其他跑团。'}
         </Text>
-
         <View style={styles.reviewBox}>
-          <Text style={styles.reviewLabel}>社长留言</Text>
+          <Text style={styles.reviewLabel}>负责人留言</Text>
           <Text style={styles.reviewText}>{reason}</Text>
         </View>
-
-        <Text style={styles.statusHint}>修改昵称、年级或用户名后可以重新申请，不需要新的邀请码。</Text>
-
-        <PrimaryButton label="修改资料并重新申请" onPress={startReapply} style={[styles.submit, styles.pendingButton]} />
-        <PrimaryButton label="返回登录" variant="outline" onPress={logout} style={[styles.secondary, styles.pendingButton]} />
+        <PrimaryButton label="返回并重新选择跑团" onPress={startReapply} style={[styles.submit, styles.pendingButton]} />
+        <PrimaryButton label="退出登录" variant="outline" onPress={() => void logout()} style={[styles.secondary, styles.pendingButton]} />
       </Card>
-
-      <Text style={styles.privacy}>
-        拒绝原因来自后台审批，成员端只读；演示版不接真实账号。
-      </Text>
-      <DemoNote />
     </Screen>
   );
 }
@@ -466,39 +360,6 @@ const styles = StyleSheet.create({
   },
   error: { marginTop: 10, fontSize: 11, lineHeight: 17, color: colors.danger },
   submit: { marginTop: 16 },
-  demoBox: {
-    marginTop: 14,
-    padding: 12,
-    borderRadius: radius.sm,
-    backgroundColor: colors.bg,
-    gap: 4,
-  },
-  demoTitle: { fontSize: 10, fontWeight: '700', color: colors.muted },
-  demoText: { fontSize: 12, fontWeight: '700', color: colors.inkSoft },
-  demoFill: { marginTop: 4, fontSize: 11, fontWeight: '700', color: colors.brand },
-  clubPreview: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 11,
-    marginTop: 18,
-    padding: 12,
-    borderRadius: radius.md,
-    backgroundColor: colors.bg,
-  },
-  clubMark: {
-    width: 40,
-    height: 40,
-    borderRadius: 13,
-    backgroundColor: colors.brandSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  clubMarkText: { fontSize: 18, fontWeight: '800', color: colors.brand },
-  clubInfo: { flex: 1, gap: 3 },
-  clubName: { fontSize: 13, fontWeight: '800', color: colors.ink },
-  clubMeta: { fontSize: 10, color: colors.muted },
-  verifiedRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
-  verifiedText: { fontSize: 11, color: colors.muted },
   gradeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   gradeChip: {
     paddingHorizontal: 12,
@@ -511,7 +372,7 @@ const styles = StyleSheet.create({
   gradeChipActive: { borderColor: colors.brand, backgroundColor: colors.brandSoft },
   gradeText: { fontSize: 11, color: colors.inkSoft },
   gradeTextActive: { color: colors.brand, fontWeight: '800' },
-  formFootnote: { marginTop: 10, fontSize: 9, lineHeight: 15, color: colors.muted },
+  formFootnote: { marginTop: 12, fontSize: 9, lineHeight: 15, color: colors.muted },
   privacy: {
     marginTop: 18,
     paddingHorizontal: 4,

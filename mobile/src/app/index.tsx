@@ -13,7 +13,7 @@ import {
   SectionTitle,
   Stat,
 } from '@/components/qingrun-ui';
-import { colors, mock, radius, space } from '@/constants/qingrun';
+import { colors, radius, space } from '@/constants/qingrun';
 import { formatActivityDay } from '@/features/activities/activityData';
 import { useActivities } from '@/features/activities/ActivityContext';
 import { useAuth } from '@/features/auth/AuthContext';
@@ -23,7 +23,7 @@ import { RUN_SOURCE_LABELS, formatDuration, formatPace, formatRunDate, useRuns }
 
 export default function HomeScreen() {
   const router = useRouter();
-  const { profile } = useAuth();
+  const { profile, clubName, memberships } = useAuth();
   const { stats, recentRuns } = useRuns();
   const { upcomingActivities, getSignupStatus, signupCount, refresh: refreshActivities } = useActivities();
   const { unread, refresh: refreshNotifications } = useNotifications();
@@ -31,7 +31,11 @@ export default function HomeScreen() {
   const nextStatus = nextActivity ? getSignupStatus(nextActivity.id) : undefined;
   const nextLabel =
     nextStatus === 'pending' ? '待确认' : nextStatus === 'approved' ? '已报名' : '报名';
-  const displayName = profile?.nickname ?? mock.user.name;
+  const activeMembership = memberships.find((item) => item.status === 'active');
+  const clubMemberCount = activeMembership?.memberCount ?? 0;
+  const clubWeeklyKm = activeMembership?.weeklyKm ?? 0;
+  const displayName = profile?.nickname ?? '同学';
+  const longestKm = recentRuns.reduce((max, run) => Math.max(max, run.distanceKm), 0);
   const initial = displayName.slice(0, 1);
   const weekKm = stats.weekKm;
   const goalGap = Math.max(0, stats.weekGoal - weekKm);
@@ -90,11 +94,11 @@ export default function HomeScreen() {
           <Text style={styles.heroHintStrong}>{weekPercent}%</Text>
         </View>
         <View style={styles.heroStats}>
-          <Stat value={mock.week.streak + ' 周'} label="连续记录" tone="onDark" />
+          <Stat value={recentRuns.length + ' 次'} label="近期记录" tone="onDark" />
           <View style={styles.heroDivider} />
           <Stat value={stats.monthKm.toFixed(1)} label="本月 km" tone="onDark" />
           <View style={styles.heroDivider} />
-          <Stat value={mock.week.rank > 0 ? '第 ' + mock.week.rank : '未上榜'} label="队内参与" tone="onDark" />
+          <Stat value={stats.weekPercent + '%'} label="周目标" tone="onDark" />
         </View>
       </View>
 
@@ -122,41 +126,29 @@ export default function HomeScreen() {
       </View>
 
       <SectionTitle title="我的跑团" action="进入跑团" onAction={() => router.push('/school')} />
-      <Card>
+      <Card onPress={() => router.push('/school')}>
         <View style={styles.clubTop}>
           <View style={styles.clubBadge}>
-            <Text style={styles.clubBadgeText}>{mock.club.short.slice(0, 1)}</Text>
+            <Text style={styles.clubBadgeText}>{clubName ? clubName.slice(0, 1) : '团'}</Text>
           </View>
           <View style={styles.clubInfo}>
             <View style={styles.clubNameRow}>
               <Text style={styles.clubName} numberOfLines={1}>
-                {mock.club.name}
+                {clubName || '还没有加入跑团'}
               </Text>
-              <Pill text="已认证" tone="green" />
+              <Pill text={clubName ? '已加入' : '公开注册'} tone={clubName ? 'green' : 'gold'} />
             </View>
             <Text style={styles.clubMeta}>
-              {mock.club.members > 0 ? mock.club.members + ' 名成员' : '还没有成员加入'} · 本周 {mock.club.weekKm} km
+              {clubName
+                ? clubMemberCount + ' 名成员 · 本周 ' + Number(clubWeeklyKm).toFixed(1) + ' km'
+                : '先申请加入一个跑团，也可以自己记录跑步。'}
             </Text>
           </View>
         </View>
         <View style={styles.memberRow}>
-          {mock.club.members > 0 ? (
-            <>
-              <View style={styles.avatars}>
-                {['林', '周', '陈', '许'].map((name, index) => (
-                  <View key={name} style={[styles.avatarStack, index > 0 && styles.avatarStackOverlap]}>
-                    <Avatar label={name} size={30} tone={index} />
-                  </View>
-                ))}
-                <View style={[styles.avatarStack, styles.avatarStackOverlap, styles.avatarMore]}>
-                  <Text style={styles.avatarMoreText}>+{Math.max(0, mock.club.members - 4)}</Text>
-                </View>
-              </View>
-              <Text style={styles.clubNote}>本周一起跑了 {mock.club.weekKm} km</Text>
-            </>
-          ) : (
-            <Text style={styles.clubNote}>邀请同学加入后，就能一起记录跑量。</Text>
-          )}
+          <Text style={styles.clubNote}>
+            {clubName ? '本周社团一起跑了 ' + Number(clubWeeklyKm).toFixed(1) + ' km' : '加入后就能看到社团活动、公告和里程。'}
+          </Text>
         </View>
       </Card>
 
@@ -206,16 +198,16 @@ export default function HomeScreen() {
       <SectionTitle title="我的成长" action="查看全部" onAction={() => router.push('/growth')} />
       <View style={styles.growthRow}>
         <Card style={styles.growthCard}>
-          <Text style={styles.growthValue}>{mock.pbs[1]?.result ?? '待记录'}</Text>
-          <Text style={styles.growthLabel}>5K 个人最好</Text>
+          <Text style={styles.growthValue}>{longestKm.toFixed(1)}</Text>
+          <Text style={styles.growthLabel}>最长一次 km</Text>
         </Card>
         <Card style={styles.growthCard}>
           <Text style={styles.growthValue}>{stats.monthKm.toFixed(1)}</Text>
           <Text style={styles.growthLabel}>本月跑量 km</Text>
         </Card>
         <Card style={styles.growthCard}>
-          <Text style={styles.growthValue}>{mock.badges.length}</Text>
-          <Text style={styles.growthLabel}>枚徽章</Text>
+          <Text style={styles.growthValue}>{recentRuns.length}</Text>
+          <Text style={styles.growthLabel}>近期记录</Text>
         </Card>
       </View>
 

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { DEMO_MEMBER_ID } from '@/features/activities/activityData';
+import { useAuth } from '@/features/auth/AuthContext';
 import { createRun, fetchMemberRuns, type ApiRun } from './runApi';
 
 export type RunSource = 'gps' | 'screenshot' | 'file' | 'manual';
@@ -112,24 +112,31 @@ function toRecord(row: ApiRun): RunRecord {
 }
 
 export function RunProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  const memberId = user?.id || '';
   const [records, setRecords] = useState<RunRecord[]>([]);
   const [syncError, setSyncError] = useState('');
 
   const refresh = useCallback(async () => {
+    if (!memberId) {
+      setRecords([]);
+      return;
+    }
     try {
-      const rows = await fetchMemberRuns(DEMO_MEMBER_ID);
+      const rows = await fetchMemberRuns(memberId);
       setRecords(rows.map(toRecord));
       setSyncError('');
     } catch (cause) {
       setSyncError(cause instanceof Error ? cause.message : '跑步记录同步失败。');
     }
-  }, []);
+  }, [memberId]);
 
   useEffect(() => {
     void refresh();
   }, [refresh]);
 
   const addRun = useCallback((draft: RunDraft) => {
+    if (!memberId) throw new Error('加入跑团后就能保存跑步记录。');
     if (!Number.isFinite(draft.distanceKm) || draft.distanceKm <= 0) {
       throw new Error('距离不正确');
     }
@@ -146,7 +153,7 @@ export function RunProvider({ children }: { children: ReactNode }) {
     };
     setRecords((current) => [record, ...current]);
     void createRun({
-      memberId: DEMO_MEMBER_ID,
+      memberId,
       title: record.title,
       date: record.date,
       distanceKm: record.distanceKm,
@@ -161,7 +168,7 @@ export function RunProvider({ children }: { children: ReactNode }) {
         setSyncError(cause instanceof Error ? cause.message : '这条记录还没同步到后台。');
       });
     return record;
-  }, []);
+  }, [memberId]);
 
   const stats = useMemo<RunStats>(() => {
     const now = new Date();

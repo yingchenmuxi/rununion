@@ -1,65 +1,93 @@
-const API_BASE = (process.env.EXPO_PUBLIC_ACTIVITY_API || 'http://127.0.0.1:8090/api').replace(/\/$/, '');
+import { apiRequest } from '@/lib/apiClient';
 
-export type ApplicationStatus = 'pending' | 'active' | 'rejected';
-
-export type MemberApplication = {
+export type AuthUser = {
   id: string;
-  nickname: string;
+  name: string;
   username: string;
+  email?: string;
   grade: string;
-  status: ApplicationStatus;
-  submittedAt: string;
-  reviewedAt: string | null;
-  reviewNote: string;
+  gender?: string;
+  role: 'member' | 'owner' | 'platform';
+  status: string;
+  clubId: string;
+  clubName: string;
 };
 
-export type JoinInput = {
-  inviteCode: string;
-  nickname: string;
+export type Membership = {
+  clubId: string;
+  clubName: string;
+  status: 'pending' | 'active' | 'rejected' | 'removed';
+  role: string;
+  joinedAt?: string;
+  reviewNote?: string;
+  memberCount?: number;
+  weeklyKm?: number;
+};
+
+export type AuthPayload = {
+  token: string;
+  user: AuthUser;
+  memberships: Membership[];
+};
+
+export type ClubSummary = {
+  id: string;
+  name: string;
+  school: string;
+  city: string;
+  province: string;
+  description: string;
+  status: string;
+  memberCount: number;
+  pendingCount: number;
+  weeklyKm: number;
+  totalKm: number;
+  ownerName: string;
+  verified: boolean;
+  gradeOptions: string[];
+};
+
+export type RegisterInput = {
+  name: string;
   username: string;
+  password: string;
   grade: string;
+  email?: string;
 };
 
-async function request<T>(path: string, init?: { method?: string; body?: string }): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(API_BASE + path, {
-      method: init?.method ?? 'GET',
-      headers: init?.body ? { 'Content-Type': 'application/json' } : undefined,
-      body: init?.body,
-    });
-  } catch {
-    throw new Error('连不上演示数据服务，请确认 Mock API 已启动。');
-  }
-  const payload = (await response.json().catch(() => null)) as (T & { error?: string }) | null;
-  if (!response.ok) throw new Error(payload?.error ?? '申请提交失败，请稍后再试。');
-  return payload as T;
-}
-
-export type ValidatedInvite = {
-  code: string;
-  note: string;
-  status: 'active';
-  maxUses: number;
-  usedCount: number;
-  remaining: number;
-  expiresAt: string;
-};
-
-export function validateInviteCode(code: string) {
-  return request<{ ok: true; invite: ValidatedInvite }>('/invites/validate', {
+export function login(account: string, password: string) {
+  return apiRequest<AuthPayload>('/auth/login', {
     method: 'POST',
-    body: JSON.stringify({ code }),
+    body: JSON.stringify({ account, password }),
   });
 }
 
-export function submitMemberApplication(input: JoinInput) {
-  return request<{ application: MemberApplication }>('/member-applications', {
+export function register(input: RegisterInput) {
+  return apiRequest<AuthPayload>('/auth/register', {
     method: 'POST',
     body: JSON.stringify(input),
   });
 }
 
-export function fetchMemberApplication(id: string) {
-  return request<MemberApplication>('/member-applications/' + encodeURIComponent(id));
+export function fetchMe() {
+  return apiRequest<AuthPayload>('/auth/me');
+}
+
+export function logout() {
+  return apiRequest<{ ok: boolean }>('/auth/logout', { method: 'POST', body: '{}' });
+}
+
+export function listClubs() {
+  return apiRequest<ClubSummary[]>('/clubs');
+}
+
+export function joinClub(clubId: string, note = '') {
+  return apiRequest<{ ok: boolean; membership: { clubId: string; clubName: string; status: string } }>(
+    '/clubs/' + encodeURIComponent(clubId) + '/join',
+    { method: 'POST', body: JSON.stringify({ note }) },
+  );
+}
+
+export function listMyMemberships() {
+  return apiRequest<Membership[]>('/me/memberships');
 }

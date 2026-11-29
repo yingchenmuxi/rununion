@@ -1,6 +1,8 @@
 import type {
   ClubSettingsInput,
+  CreatedPlatformClub,
   NewPlatformAccountInput,
+  NewPlatformClubInput,
   PlatformAccount,
   PlatformAuditLog,
   PlatformClub,
@@ -18,6 +20,7 @@ import type {
 export interface PlatformRepository {
   getOverview(): Promise<PlatformOverviewData>;
   listClubs(): Promise<PlatformClub[]>;
+  createClub(input: NewPlatformClubInput): Promise<CreatedPlatformClub>;
   getClub(id: string): Promise<PlatformClub | null>;
   updateClubStatus(id: string, status: PlatformClubStatus): Promise<PlatformClub>;
   updateClubSettings(id: string, input: ClubSettingsInput): Promise<PlatformClub>;

@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 import { repository } from '../../data';
+import { apiLogout } from '../../data/apiClient';
 import type { AdminUser } from '../../types/models';
 
 interface AuthContextValue {
@@ -36,6 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     logout: () => {
       localStorage.removeItem(STORAGE_KEY);
       setUser(null);
+      void apiLogout();
     },
   }), [user]);
 

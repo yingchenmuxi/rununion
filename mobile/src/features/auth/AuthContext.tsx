@@ -1,16 +1,17 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { mock } from '@/constants/qingrun';
 import {
-  fetchMemberApplication,
-  submitMemberApplication,
-  type JoinInput,
-  type MemberApplication,
+  fetchMe,
+  joinClub as joinClubRequest,
+  login as loginRequest,
+  logout as logoutRequest,
+  register as registerRequest,
+  type AuthPayload,
+  type AuthUser,
+  type Membership,
+  type RegisterInput,
 } from '@/features/auth/memberApi';
-
-export const DEMO_USERNAME = 'demo';
-export const DEMO_PASSWORD = 'qingrun123';
-export const DEMO_INVITE = 'KANGFU-2026';
+import { clearToken, getToken, setToken } from '@/lib/session';
 
 export type AuthStatus = 'guest' | 'pending' | 'approved' | 'rejected' | 'active';
 
@@ -19,73 +20,123 @@ export type MemberProfile = {
   nickname: string;
   grade: string;
   inviteCode: string;
+  clubName: string;
 };
 
 type AuthContextValue = {
   status: AuthStatus;
+  loading: boolean;
+  user: AuthUser | null;
+  memberships: Membership[];
   profile: MemberProfile | null;
-  application: MemberApplication | null;
-  joinDraft: JoinInput | null;
-  login: (username: string, password: string) => string | null;
-  requestJoin: (input: JoinInput) => Promise<string | null>;
+  clubName: string;
+  pendingClubName: string;
+  reviewNote: string;
+  login: (account: string, password: string) => Promise<string | null>;
+  register: (input: RegisterInput) => Promise<string | null>;
+  joinClub: (clubId: string, note?: string) => Promise<string | null>;
   refreshApplication: () => Promise<void>;
   enterClub: () => void;
   startReapply: () => void;
-  logout: () => void;
+  logout: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+function toProfile(user: AuthUser): MemberProfile {
+  return {
+    username: user.username,
+    nickname: user.name,
+    grade: user.grade || '年级未填写',
+    inviteCode: '',
+    clubName: user.clubName || '',
+  };
+}
+
+function statusFromMemberships(memberships: Membership[]): AuthStatus {
+  if (memberships.some((item) => item.status === 'active')) return 'active';
+  if (memberships.some((item) => item.status === 'pending')) return 'pending';
+  if (memberships.some((item) => item.status === 'rejected')) return 'rejected';
+  return 'active';
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>('guest');
-  const [profile, setProfile] = useState<MemberProfile | null>(null);
-  const [application, setApplication] = useState<MemberApplication | null>(null);
-  const [joinDraft, setJoinDraft] = useState<JoinInput | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [memberships, setMemberships] = useState<Membership[]>([]);
 
-  const login = (username: string, password: string) => {
-    if (username.trim().toLowerCase() === DEMO_USERNAME && password === DEMO_PASSWORD) {
-      setProfile({
-        username: DEMO_USERNAME,
-        nickname: mock.user.name,
-        grade: mock.user.grade,
-        inviteCode: '',
-      });
-      setApplication(null);
-      setJoinDraft(null);
-      setStatus('active');
-      return null;
+  const applySession = useCallback((payload: AuthPayload) => {
+    setUser(payload.user);
+    setMemberships(payload.memberships || []);
+    setStatus(statusFromMemberships(payload.memberships || []));
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function restore() {
+      if (!getToken()) {
+        setLoading(false);
+        return;
+      }
+      try {
+        const payload = await fetchMe();
+        if (!cancelled) applySession(payload);
+      } catch {
+        if (!cancelled) clearToken();
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
     }
-    return '用户名或密码不对。演示账号是 demo / qingrun123。';
+    void restore();
+    return () => {
+      cancelled = true;
+    };
+  }, [applySession]);
+
+  const login = async (account: string, password: string) => {
+    const nextAccount = account.trim();
+    if (!nextAccount || !password) return '请填写账号和密码。';
+    try {
+      const payload = await loginRequest(nextAccount, password);
+      setToken(payload.token);
+      applySession(payload);
+      return null;
+    } catch (error) {
+      return error instanceof Error ? error.message : '登录失败，请稍后再试。';
+    }
   };
 
-  const requestJoin = async (input: JoinInput) => {
-    const nickname = input.nickname.trim();
+  const register = async (input: RegisterInput) => {
+    const name = input.name.trim();
     const username = input.username.trim().toLowerCase();
-    if (nickname.length < 2) return '昵称至少 2 个字，方便社团里的同学认识你。';
-    if (!/^[a-z0-9_]{3,20}$/.test(username)) {
-      return '用户名需要 3 到 20 位小写字母、数字或下划线。';
-    }
+    if (name.length < 2) return '昵称至少 2 个字。';
+    if (!/^[a-z0-9_]{3,20}$/.test(username)) return '用户名需要 3 到 20 位小写字母、数字或下划线。';
+    if (input.password.length < 8) return '密码至少 8 位。';
     try {
-      const result = await submitMemberApplication({
-        inviteCode: input.inviteCode.trim().toUpperCase(),
-        nickname,
-        username,
-        grade: input.grade,
+      const payload = await registerRequest({ ...input, name, username });
+      setToken(payload.token);
+      applySession(payload);
+      return null;
+    } catch (error) {
+      return error instanceof Error ? error.message : '注册失败，请稍后再试。';
+    }
+  };
+
+  const joinClub = async (clubId: string, note = '') => {
+    try {
+      const result = await joinClubRequest(clubId, note);
+      const membership: Membership = {
+        clubId: result.membership.clubId,
+        clubName: result.membership.clubName,
+        status: 'pending',
+        role: 'member',
+      };
+      setMemberships((current) => {
+        const next = [...current.filter((item) => item.clubId !== membership.clubId), membership];
+        setStatus(statusFromMemberships(next));
+        return next;
       });
-      setApplication(result.application);
-      setJoinDraft({
-        inviteCode: input.inviteCode.trim().toUpperCase(),
-        nickname,
-        username,
-        grade: input.grade,
-      });
-      setProfile({
-        username,
-        nickname,
-        grade: input.grade,
-        inviteCode: input.inviteCode.trim().toUpperCase(),
-      });
-      setStatus('pending');
       return null;
     } catch (error) {
       return error instanceof Error ? error.message : '申请提交失败，请稍后再试。';
@@ -93,55 +144,62 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const refreshApplication = useCallback(async () => {
-    if (!application) return;
+    if (!getToken()) return;
     try {
-      const next = await fetchMemberApplication(application.id);
-      setApplication(next);
-      if (next.status === 'active') {
-        setProfile({
-          username: next.username,
-          nickname: next.nickname,
-          grade: next.grade,
-          inviteCode: joinDraft?.inviteCode ?? DEMO_INVITE,
-        });
-        setStatus('approved');
-      } else if (next.status === 'rejected') {
-        setStatus('rejected');
-      }
+      const payload = await fetchMe();
+      applySession(payload);
     } catch {
-      // 轮询失败时保持当前页面，下一次自动重试。
+      // 网络波动时保留当前页面，轮询会继续重试。
     }
-  }, [application, joinDraft?.inviteCode]);
+  }, [applySession]);
 
   const enterClub = () => {
     if (status === 'approved') setStatus('active');
   };
 
   const startReapply = () => {
+    setStatus('active');
+  };
+
+  const logout = async () => {
+    try {
+      await logoutRequest();
+    } catch {
+      // 本地退出优先，服务端会话过期也无妨。
+    }
+    clearToken();
+    setUser(null);
+    setMemberships([]);
     setStatus('guest');
   };
 
-  const logout = () => {
-    setProfile(null);
-    setApplication(null);
-    setJoinDraft(null);
-    setStatus('guest');
-  };
+  const profile = user ? toProfile(user) : null;
+  const active = memberships.find((item) => item.status === 'active');
+  const pending = memberships.find((item) => item.status === 'pending');
+  const rejected = memberships.find((item) => item.status === 'rejected');
+  const clubName = active?.clubName || user?.clubName || '';
+  const pendingClubName = pending?.clubName || '';
+  const reviewNote = rejected?.reviewNote || '';
 
   const value = useMemo(
     () => ({
       status,
+      loading,
+      user,
+      memberships,
       profile,
-      application,
-      joinDraft,
+      clubName,
+      pendingClubName,
+      reviewNote,
       login,
-      requestJoin,
+      register,
+      joinClub,
       refreshApplication,
       enterClub,
       startReapply,
       logout,
     }),
-    [status, profile, application, joinDraft, refreshApplication],
+    [status, loading, user, memberships, profile, clubName, pendingClubName, reviewNote, refreshApplication],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

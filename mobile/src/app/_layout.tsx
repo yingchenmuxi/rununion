@@ -16,8 +16,9 @@ import { RunProvider } from '@/features/runs/RunContext';
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function RootContent() {
-  const { status } = useAuth();
+  const { status, loading } = useAuth();
 
+  if (loading) return null;
   if (status === 'guest') return <AuthScreen />;
   if (status === 'pending') return <PendingScreen />;
   if (status === 'approved') return <ApprovedScreen />;

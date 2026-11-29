@@ -1,3 +1,4 @@
+import { authHeaders } from '@/lib/session';
 import type { RunSource } from './RunContext';
 
 const API_BASE = (process.env.EXPO_PUBLIC_ACTIVITY_API || 'http://127.0.0.1:8090/api').replace(/\/$/, '');
@@ -31,11 +32,11 @@ async function request<T>(path: string, init?: { method?: string; body?: string 
   try {
     response = await fetch(API_BASE + path, {
       method: init?.method ?? 'GET',
-      headers: init?.body ? { 'Content-Type': 'application/json' } : undefined,
+      headers: { ...(init?.body ? { 'Content-Type': 'application/json' } : {}), ...authHeaders() },
       body: init?.body,
     });
   } catch {
-    throw new RunApiError(0, '连不上演示数据服务，请确认 Mock API 已启动。');
+    throw new RunApiError(0, '连不上服务器，请检查网络后重试。');
   }
 
   const payload = (await response.json().catch(() => null)) as (T & { error?: string }) | null;

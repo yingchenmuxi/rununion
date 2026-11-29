@@ -87,7 +87,7 @@ export function ScreenshotImportCard() {
     <>
       <SectionTitle title="截图导入" action="先选图，再确认" />
       <Card style={styles.card}>
-        <Text style={styles.hint}>在其他运动软件里截一张完成页，选进来核对数字。演示版不自动识别图片文字，保存前由你确认。</Text>
+        <Text style={styles.hint}>在其他运动软件里截一张完成页，选进来核对数字。当前版本不自动识别图片文字，保存前由你确认。</Text>
         {uri ? <Image source={{ uri }} style={styles.preview} resizeMode="contain" /> : null}
         <PrimaryButton label={uri ? '重新选择截图' : '选择跑步截图'} variant="light" onPress={pick} style={styles.pickButton} />
         {uri ? (

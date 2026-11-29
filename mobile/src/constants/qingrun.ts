@@ -31,7 +31,7 @@ export const shadow = {
 };
 
 export const mock = {
-  user: { name: '演示同学', initial: '演', school: '康福外国语学校', grade: '高一', level: '新跑者' },
+  user: { name: '同学', initial: '同', school: '学校待补充', grade: '年级待补充', level: '新跑者' },
   week: { km: 0, goal: 25, streak: 0, month: 0, rank: 0 },
   club: { name: '康福外国语学校长跑社', short: '康福长跑社', members: 0, weekKm: 0, activities: 0, city: '北京' },
   activities: [] as { day: string; time: string; title: string; meta: string; tag: string }[],

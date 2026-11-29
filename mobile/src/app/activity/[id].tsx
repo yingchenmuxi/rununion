@@ -138,7 +138,7 @@ export default function ActivityDetailScreen() {
     if (result === 'already') setFeedback('你已经报过这场活动了。');
     if (result === 'full') setFeedback('名额刚好满了，可以看看其他场次。');
     if (result === 'closed') setFeedback('这场活动已经结束。');
-    if (result === 'error') setFeedback('报名没提交成功，请确认演示数据服务已启动。');
+    if (result === 'error') setFeedback('报名没提交成功，请检查网络后重试。');
     setBusy(false);
   };
 
@@ -164,7 +164,7 @@ export default function ActivityDetailScreen() {
     <Screen>
       <View style={styles.topBar}>
         {back}
-        <Text style={styles.demoTag}>共享演示活动</Text>
+        <Text style={styles.demoTag}>跑团活动</Text>
       </View>
 
       <View style={styles.hero}>

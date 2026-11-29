@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 
-import { DEMO_MEMBER_ID } from '@/features/activities/activityData';
+import { useAuth } from '@/features/auth/AuthContext';
 import type { MemberAnnouncement } from './announcementData';
 import { fetchMemberAnnouncements, markAnnouncementRead } from './announcementApi';
 
@@ -24,22 +24,29 @@ type AnnouncementContextValue = {
 const AnnouncementContext = createContext<AnnouncementContextValue | undefined>(undefined);
 
 export function AnnouncementProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  const memberId = user?.id || '';
   const [announcements, setAnnouncements] = useState<MemberAnnouncement[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const refresh = useCallback(async () => {
+    if (!memberId) {
+      setAnnouncements([]);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError('');
     try {
-      const rows = await fetchMemberAnnouncements(DEMO_MEMBER_ID);
+      const rows = await fetchMemberAnnouncements(memberId);
       setAnnouncements(rows);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : '公告加载失败。');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [memberId]);
 
   useEffect(() => {
     void refresh();
@@ -50,11 +57,11 @@ export function AnnouncementProvider({ children }: { children: ReactNode }) {
       rows.map((item) => (item.id === id ? { ...item, read: true } : item)),
     );
     try {
-      await markAnnouncementRead(id, DEMO_MEMBER_ID);
+      await markAnnouncementRead(id, memberId);
     } catch {
       void refresh();
     }
-  }, [refresh]);
+  }, [refresh, memberId]);
 
   const unread = announcements.filter((item) => !item.read).length;
 

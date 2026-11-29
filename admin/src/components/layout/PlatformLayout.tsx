@@ -1,11 +1,14 @@
+import { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { DEMO_MODE, PLATFORM_NAME, PLATFORM_NAV_ITEMS } from '../../config';
+import { PLATFORM_NAME, PLATFORM_NAV_ITEMS } from '../../config';
 import { useAuth } from '../../features/auth/AuthContext';
 import { Avatar, Button } from '../ui/primitives';
 import { Icon } from '../ui/Icon';
+import { ChangePasswordDialog } from './ChangePasswordDialog';
 
 export function PlatformLayout() {
   const { user, logout } = useAuth();
+  const [passwordOpen, setPasswordOpen] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
   const current = PLATFORM_NAV_ITEMS.find((item) => (
@@ -50,9 +53,9 @@ export function PlatformLayout() {
         <div className="sidebar-foot">
           <div className="sidebar-note">
             <Icon name="shield" size={16} />
-            <span>{DEMO_MODE ? '平台数据已清空，当前为空状态' : '数据来自 PocketBase'}</span>
+            <span>平台数据来自社团服务器的真实记录</span>
           </div>
-          <div className="sidebar-version">V0.1 · 平台治理</div>
+          <div className="sidebar-version">V0.3 · 平台治理</div>
         </div>
       </aside>
 
@@ -68,6 +71,7 @@ export function PlatformLayout() {
               <Avatar name={user?.name ?? '平'} size="sm" tone="green" />
               <span>{user?.name ?? '平台管理员'}</span>
             </div>
+            <Button variant="ghost" size="sm" icon="lock" onClick={() => setPasswordOpen(true)}>修改密码</Button>
             <Button variant="ghost" size="sm" icon="logout" onClick={handleLogout}>退出</Button>
           </div>
         </header>
@@ -76,6 +80,7 @@ export function PlatformLayout() {
           <Outlet />
         </main>
       </div>
+      <ChangePasswordDialog open={passwordOpen} onClose={() => setPasswordOpen(false)} />
     </div>
   );
 }

@@ -181,7 +181,7 @@ export function AppHeader({ title, subtitle, right }: { title: string; subtitle?
 }
 
 export function DemoNote() {
-  return <Text style={styles.demoNote}>演示数据 · 本地 Mock，不接真实数据</Text>;
+  return <Text style={styles.demoNote}>数据保存在你的服务器 · 换设备登录同一账号可继续</Text>;
 }
 
 const pillStyles: Record<PillTone, ViewStyle> = {

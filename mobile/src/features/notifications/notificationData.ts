@@ -6,7 +6,8 @@ export type NotificationType =
   | 'activity_ended'
   | 'attendance'
   | 'announcement'
-  | 'challenge';
+  | 'challenge'
+  | 'member';
 
 export type MemberNotification = {
   id: string;
@@ -33,11 +34,12 @@ export const NOTIFICATION_META: Record<
   attendance: { glyph: '勤', label: '出勤记录', tone: 'green' },
   announcement: { glyph: '公', label: '跑团公告', tone: 'green' },
   challenge: { glyph: '挑', label: '跑团挑战', tone: 'green' },
+  member: { glyph: '团', label: '入团消息', tone: 'green' },
 };
 
 export function notificationTone(notification: MemberNotification) {
   if (notification.type === 'attendance' && notification.body.includes('未到')) return 'coral' as const;
-  return NOTIFICATION_META[notification.type].tone;
+  return NOTIFICATION_META[notification.type]?.tone ?? 'neutral';
 }
 
 export function formatNotificationTime(iso: string) {

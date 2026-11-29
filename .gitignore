@@ -8,8 +8,13 @@
 **/web-build/
 **/*.tsbuildinfo
 
-# Local PocketBase runtime (binary + data)
-server/
+# Production server runtime data (code is tracked)
+server/data/
+server/.tmp/
+/data/
+server/pb_data/
+server/pocketbase.exe
+server/pocketbase.zip
 
 # Browser automation profiles
 .edge-*/

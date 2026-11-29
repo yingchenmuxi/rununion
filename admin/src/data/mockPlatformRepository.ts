@@ -95,6 +95,10 @@ export class MockPlatformRepository implements PlatformRepository {
     });
   }
 
+  async createClub(): Promise<never> {
+    throw new Error('演示数据源不支持新增社团，请切换到 API 数据源。');
+  }
+
   async listClubs(): Promise<PlatformClub[]> {
     await wait();
     return clone([...this.clubs].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));

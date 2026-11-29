@@ -1,10 +1,9 @@
 import type { IconName } from './components/ui/Icon';
 
 export const APP_NAME = '青跑团 · 管理后台';
-export const CLUB_NAME = '康福外国语学校长跑社';
-export const DATA_SOURCE = (import.meta.env.VITE_DATA_SOURCE as string | undefined) ?? 'mock';
-export const DEMO_MODE = DATA_SOURCE !== 'pocketbase';
-export const POCKETBASE_URL = (import.meta.env.VITE_POCKETBASE_URL as string | undefined) ?? 'http://127.0.0.1:8091';
+export const CLUB_NAME = '青跑团';
+export const DATA_SOURCE = (import.meta.env.VITE_DATA_SOURCE as string | undefined) ?? 'api';
+export const DEMO_MODE = false;
 
 export interface NavItem {
   to: string;

@@ -40,8 +40,8 @@ export function PlatformRecordsPage() {
   const stats = useMemo(() => ({
     total: records.length,
     km: records.reduce((sum, record) => sum + record.distanceKm, 0),
-    privateCount: records.filter((record) => record.visibility === 'private').length,
     members: new Set(records.map((record) => record.memberId)).size,
+    clubs: new Set(records.map((record) => record.clubName).filter(Boolean)).size,
     imports: records.filter((record) => record.source === 'import' || record.source === 'activity').length,
   }), [records]);
 
@@ -51,27 +51,26 @@ export function PlatformRecordsPage() {
     { key: 'all', label: '全部记录', count: records.length },
     { key: 'club', label: '社团可见', count: records.filter((record) => record.visibility === 'club').length },
     { key: 'public', label: '公开', count: records.filter((record) => record.visibility === 'public').length },
-    { key: 'private', label: '私密', count: stats.privateCount },
   ];
 
   return (
     <>
       <PageHeader
         title="跑步记录"
-        description="平台可以查看和更正全部记录，但这不是日常功能。更正会同步影响成员端统计，并写入审计日志。"
+        description="平台可以查看和更正社团可见记录。私密记录不会上传到平台，也不参与平台统计。"
         actions={<Link to="/platform/system"><Button variant="secondary" icon="list">查看操作日志</Button></Link>}
       />
 
       <div className="info-banner">
         <span className="info-banner-icon"><Icon name="shield" size={17} /></span>
-        <div><strong>数据边界</strong><p>私密记录只对成员本人可见，平台仅在有明确审计需要时查看；导出与更正都会留痕。V0.1 暂不提供批量导出全量记录。</p></div>
+        <div><strong>数据边界</strong><p>私密记录只保存在成员与社团一侧，平台不可见；社团可见记录用于平台汇总。更正会同步影响成员端统计，并写入审计日志。</p></div>
       </div>
 
       <div className="stat-grid">
         <Card className="stat-card"><span className="stat-icon stat-icon-green"><Icon name="activity" size={19} /></span><div className="stat-copy"><span>记录总数</span><strong>{stats.total}</strong><small>{stats.members} 位成员</small></div></Card>
         <Card className="stat-card"><span className="stat-icon stat-icon-gold"><Icon name="list" size={19} /></span><div className="stat-copy"><span>合计里程</span><strong>{formatKm(stats.km)}</strong><small>含私密与公开</small></div></Card>
         <Card className="stat-card"><span className="stat-icon stat-icon-blue"><Icon name="download" size={19} /></span><div className="stat-copy"><span>导入 / 计时</span><strong>{stats.imports}</strong><small>来自文件或活动</small></div></Card>
-        <Card className="stat-card"><span className="stat-icon stat-icon-coral"><Icon name="lock" size={19} /></span><div className="stat-copy"><span>私密记录</span><strong>{stats.privateCount}</strong><small>仅本人可见</small></div></Card>
+        <Card className="stat-card"><span className="stat-icon stat-icon-coral"><Icon name="shield" size={19} /></span><div className="stat-copy"><span>覆盖社团</span><strong>{stats.clubs}</strong><small>仅统计社团可见记录</small></div></Card>
       </div>
 
       <Card className="table-card">

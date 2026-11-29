@@ -17,19 +17,17 @@ import {
 import { colors, mock, radius, space } from '@/constants/qingrun';
 import { useActivities } from '@/features/activities/ActivityContext';
 import { useAuth } from '@/features/auth/AuthContext';
-import { useChallenges } from '@/features/challenges/ChallengeContext';
 import { useKnowledge } from '@/features/knowledge/KnowledgeContext';
 import { useNotifications } from '@/features/notifications/NotificationContext';
 import { useRuns } from '@/features/runs/RunContext';
 
 export default function ProfileScreen() {
   const router = useRouter();
-  const { profile, logout } = useAuth();
+  const { profile, clubName, logout } = useAuth();
   const { savedCount } = useKnowledge();
   const { stats } = useRuns();
-  const { myUpcoming, pendingCount, attendedCount, resetDemo } = useActivities();
-  const { unread, refresh: refreshNotifications } = useNotifications();
-  const { refresh: refreshChallenges } = useChallenges();
+  const { myUpcoming, pendingCount, attendedCount } = useActivities();
+  const { unread } = useNotifications();
   const activitySubtitle =
     pendingCount > 0
       ? '已报名 ' + myUpcoming.length + ' 场 · 待确认 ' + pendingCount + ' 场'
@@ -42,8 +40,6 @@ export default function ProfileScreen() {
   const [toast, setToast] = useState('');
   const [cityVisible, setCityVisible] = useState(false);
   const [recordVisible, setRecordVisible] = useState(false);
-  const [resetting, setResetting] = useState(false);
-  const [resetMessage, setResetMessage] = useState('');
 
   useEffect(() => {
     if (!toast) return;
@@ -52,21 +48,6 @@ export default function ProfileScreen() {
   }, [toast]);
 
   const notify = (message: string) => setToast(message);
-
-  const handleResetDemo = async () => {
-    setResetting(true);
-    setResetMessage('');
-    try {
-      await resetDemo();
-      await refreshNotifications();
-      await refreshChallenges();
-      setResetMessage('共享数据已重置，后台和手机端保持一致。');
-    } catch {
-      setResetMessage('重置失败，请确认演示数据服务已启动。');
-    } finally {
-      setResetting(false);
-    }
-  };
 
   return (
     <Screen>
@@ -78,11 +59,11 @@ export default function ProfileScreen() {
           <View style={styles.userInfo}>
             <Text style={styles.userName}>{displayName}</Text>
             <Text style={styles.userSchool}>
-              {mock.user.school} · {grade}
+              {clubName || '还未加入跑团'} · {grade}
             </Text>
-            <Pill text={mock.user.level} tone="green" />
+            <Pill text={clubName ? '团员' : '未入团'} tone="green" />
           </View>
-          <Pressable onPress={() => notify('编辑资料：演示版暂未开放')} hitSlop={8}>
+          <Pressable onPress={() => notify('编辑资料：当前版本暂未开放')} hitSlop={8}>
             <Text style={styles.editText}>编辑</Text>
           </Pressable>
         </View>
@@ -93,12 +74,12 @@ export default function ProfileScreen() {
           </View>
           <View style={styles.userStatDivider} />
           <View style={styles.userStat}>
-            <Text style={styles.userStatValue}>{mock.week.streak} 周</Text>
+            <Text style={styles.userStatValue}>0 周</Text>
             <Text style={styles.userStatLabel}>连续记录</Text>
           </View>
           <View style={styles.userStatDivider} />
           <View style={styles.userStat}>
-            <Text style={styles.userStatValue}>{mock.badges.length} 枚</Text>
+            <Text style={styles.userStatValue}>0 枚</Text>
             <Text style={styles.userStatLabel}>成长徽章</Text>
           </View>
         </View>
@@ -111,7 +92,7 @@ export default function ProfileScreen() {
         <ListRow
           glyph="团"
           title="我的跑团"
-          subtitle={mock.club.name}
+          subtitle={clubName || '还未加入跑团'}
           onPress={() => router.push('/school')}
         />
         <Divider />
@@ -166,7 +147,7 @@ export default function ProfileScreen() {
         />
       </Card>
 
-      <SectionTitle title="安全与隐私" action="安全中心" onAction={() => notify('安全中心：演示版暂未开放')} />
+      <SectionTitle title="安全与隐私" action="安全中心" onAction={() => notify('安全中心：当前版本暂未开放')} />
       <Card style={styles.privacyCard}>
         <View style={styles.switchRow}>
           <View style={styles.switchText}>
@@ -177,7 +158,7 @@ export default function ProfileScreen() {
             value={cityVisible}
             onValueChange={(value) => {
               setCityVisible(value);
-              notify(value ? '已开启同城可见（演示）' : '已关闭同城可见（演示）');
+              notify(value ? '已开启同城可见' : '已关闭同城可见');
             }}
             trackColor={{ false: colors.line, true: colors.brand }}
             thumbColor={colors.white}
@@ -194,7 +175,7 @@ export default function ProfileScreen() {
             value={recordVisible}
             onValueChange={(value) => {
               setRecordVisible(value);
-              notify(value ? '已公开跑步记录（演示）' : '已设为仅团内可见（演示）');
+              notify(value ? '已公开跑步记录' : '已设为仅团内可见');
             }}
             trackColor={{ false: colors.line, true: colors.brand }}
             thumbColor={colors.white}
@@ -214,36 +195,13 @@ export default function ProfileScreen() {
         <Text style={styles.privacyNote}>未满 18 岁参加线下活动，需要监护人知情并确认活动风险。</Text>
       </Card>
 
-      <SectionTitle title="数据说明" />
-      <Card style={styles.demoCard}>
-        <View style={styles.demoTop}>
-          <Text style={styles.demoTitle}>共享活动数据</Text>
-          <Pill text="本地 Mock" tone="neutral" />
-        </View>
-        <Text style={styles.demoBody}>
-          社团后台的报名审核、赛后签到和手机端看到的是同一份数据。刷新不会恢复初始状态；重置会清空本次新增的数据。
-        </Text>
-        <PrimaryButton
-          label={resetting ? '重置中…' : '清空本次新增数据'}
-          variant="outline"
-          disabled={resetting}
-          onPress={() => void handleResetDemo()}
-          style={styles.demoButton}
-        />
-        {resetMessage ? (
-          <Text style={[styles.demoResult, resetMessage.startsWith('重置失败') && styles.demoResultError]}>
-            {resetMessage}
-          </Text>
-        ) : null}
-      </Card>
-
       <SectionTitle title="设置" />
       <Card style={styles.listCard}>
-        <ListRow glyph="铃" title="消息提醒" subtitle="站内消息已接入，真实推送暂未开放" onPress={() => notify('消息提醒：演示版只做站内消息，不接真实推送')} />
+        <ListRow glyph="铃" title="消息提醒" subtitle="站内消息已接入，真实推送暂未开放" onPress={() => notify('消息提醒：当前版本只做站内消息，真实推送稍后开放')} />
         <Divider />
-        <ListRow glyph="信" title="意见反馈" subtitle="帮助我们把青跑团做得更稳" onPress={() => notify('意见反馈：演示版暂未开放')} />
+        <ListRow glyph="信" title="意见反馈" subtitle="帮助我们把青跑团做得更稳" onPress={() => notify('意见反馈：当前版本暂未开放')} />
         <Divider />
-        <ListRow glyph="青" title="关于青跑团" subtitle="v0.1 演示版 · 公益长跑成长平台" onPress={() => notify('青跑团 v0.1 演示版')} />
+        <ListRow glyph="青" title="关于青跑团" subtitle="v0.2 · 公益长跑成长平台" onPress={() => notify('青跑团 v0.2')} />
       </Card>
 
       <PrimaryButton

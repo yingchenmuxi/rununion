@@ -3,8 +3,9 @@ import { useCallback } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Card, DemoNote, Pill, PrimaryButton, Screen, SectionTitle } from '@/components/qingrun-ui';
-import { colors, mock, radius, space } from '@/constants/qingrun';
+import { colors, radius, space } from '@/constants/qingrun';
 import { useActivities } from '@/features/activities/ActivityContext';
+import { useAuth } from '@/features/auth/AuthContext';
 import { formatActivityDate } from '@/features/activities/activityData';
 import { useAnnouncements } from '@/features/announcements/AnnouncementContext';
 import {
@@ -16,6 +17,11 @@ export default function ClubScreen() {
   const router = useRouter();
   const { announcements, loading: announcementsLoading, refresh: refreshAnnouncements } = useAnnouncements();
   const { activities, upcomingActivities, getSignupStatus, refresh: refreshActivities } = useActivities();
+  const { clubName, memberships } = useAuth();
+  const activeMembership = memberships.find((item) => item.status === 'active');
+  const memberCount = activeMembership?.memberCount ?? 0;
+  const weeklyKm = activeMembership?.weeklyKm ?? 0;
+  const displayClub = clubName || '我的跑团';
 
   useFocusEffect(
     useCallback(() => {
@@ -32,33 +38,33 @@ export default function ClubScreen() {
         <Pressable onPress={() => router.back()} hitSlop={10}>
           <Text style={styles.back}>‹ 返回</Text>
         </Pressable>
-        <Pill text="共享演示活动" tone="neutral" />
+        <Pill text="跑团活动" tone="neutral" />
       </View>
 
       <Text style={styles.title}>跑团主页</Text>
-      <Text style={styles.subtitle}>康福外国语学校长跑社 · 校园操场每周六 07:00</Text>
+      <Text style={styles.subtitle}>{displayClub} · 本周 {weeklyKm} km</Text>
 
       <Card style={styles.hero}>
         <View style={styles.heroTop}>
           <View style={styles.clubMark}>
-            <Text style={styles.clubMarkText}>康</Text>
+            <Text style={styles.clubMarkText}>{displayClub.slice(0, 1)}</Text>
           </View>
           <View style={styles.heroInfo}>
             <View style={styles.nameRow}>
-              <Text style={styles.clubName} numberOfLines={1}>康福外国语学校长跑社</Text>
+              <Text style={styles.clubName} numberOfLines={1}>{displayClub}</Text>
               <Pill text="已认证" tone="green" />
             </View>
-            <Text style={styles.clubMeta}>{mock.club.members > 0 ? mock.club.members + ' 名成员' : '还没有成员加入'} · 本周 {mock.club.weekKm} km · {activities.length} 场活动</Text>
+            <Text style={styles.clubMeta}>{memberCount} 名成员 · 本周 {weeklyKm} km · {activities.length} 场活动</Text>
           </View>
         </View>
         <View style={styles.heroStats}>
           <View style={styles.heroStat}>
-            <Text style={styles.heroStatValue}>{mock.club.members}</Text>
+            <Text style={styles.heroStatValue}>{memberCount}</Text>
             <Text style={styles.heroStatLabel}>在册成员</Text>
           </View>
           <View style={styles.heroDivider} />
           <View style={styles.heroStat}>
-            <Text style={styles.heroStatValue}>{mock.club.weekKm}</Text>
+            <Text style={styles.heroStatValue}>{weeklyKm}</Text>
             <Text style={styles.heroStatLabel}>本周公里</Text>
           </View>
           <View style={styles.heroDivider} />

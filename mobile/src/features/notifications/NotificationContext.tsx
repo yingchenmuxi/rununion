@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { DEMO_MEMBER_ID } from '@/features/activities/activityData';
+import { useAuth } from '@/features/auth/AuthContext';
 import { fetchMemberNotifications, markAllNotificationsRead, markNotificationRead } from './notificationApi';
 import type { MemberNotification } from './notificationData';
 
@@ -17,16 +17,24 @@ type NotificationContextValue = {
 const NotificationContext = createContext<NotificationContextValue | undefined>(undefined);
 
 export function NotificationProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  const memberId = user?.id || '';
   const [items, setItems] = useState<MemberNotification[]>([]);
   const [unread, setUnread] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const refresh = useCallback(async () => {
+    if (!memberId) {
+      setItems([]);
+      setUnread(0);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError('');
     try {
-      const result = await fetchMemberNotifications(DEMO_MEMBER_ID);
+      const result = await fetchMemberNotifications(memberId);
       setItems(result.items);
       setUnread(result.unread);
     } catch (cause) {
@@ -34,7 +42,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [memberId]);
 
   useEffect(() => {
     void refresh();
@@ -56,7 +64,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     const markAllRead = async () => {
       if (unread === 0) return;
       try {
-        await markAllNotificationsRead(DEMO_MEMBER_ID);
+        await markAllNotificationsRead(memberId);
         setItems((rows) => rows.map((row) => ({ ...row, readAt: row.readAt ?? new Date().toISOString() })));
         setUnread(0);
       } catch {

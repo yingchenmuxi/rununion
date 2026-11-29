@@ -1,0 +1,15 @@
+{
+  "name": "qingrun-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "青跑团正式版 API：SQLite、多社团、公开注册",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node --watch server.mjs",
+    "check": "node --check server.mjs && node --check db.mjs && node --check views.mjs"
+  },
+  "engines": {
+    "node": ">=22.5"
+  }
+}
