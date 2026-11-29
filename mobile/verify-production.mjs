@@ -16,10 +16,6 @@ let checks = 0;
 let fails = 0;
 const check = (label, value, detail = '') => { checks += 1; if (value) console.log('PASS ' + label + (detail ? ' | ' + detail : '')); else { fails += 1; console.log('FAIL ' + label + (detail ? ' | ' + detail : '')); } };
 
-const browser = spawn(EDGE, [
-  '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
-  '--remote-debugging-port=' + PORT, '--user-data-dir=E:/QPTapp/.edge-cdp-mobile-prod-' + suffix, 'about:blank',
-], { stdio: 'ignore' });
 async function targets() {
   for (let i = 0; i < 100; i++) {
     try { const r = await fetch('http://127.0.0.1:' + PORT + '/json/list'); if (r.ok) return await r.json(); } catch {}
@@ -27,16 +23,8 @@ async function targets() {
   }
   throw new Error('CDP not ready');
 }
-const page = (await targets()).find((t) => t.type === 'page');
-const ws = new WebSocket(page.webSocketDebuggerUrl);
-await new Promise((res, rej) => { ws.addEventListener('open', res); ws.addEventListener('error', rej); });
+let ws;
 let id = 1; const pending = new Map(); const errors = [];
-ws.addEventListener('message', (e) => {
-  const m = JSON.parse(e.data);
-  if (m.id && pending.has(m.id)) { const h = pending.get(m.id); pending.delete(m.id); m.error ? h.reject(new Error(JSON.stringify(m.error))) : h.resolve(m.result); return; }
-  if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
-  if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push(m.params.args.map((a) => a.value ?? a.description ?? a.type).join(' '));
-});
 function send(method, params = {}) { const n = id++; ws.send(JSON.stringify({ id: n, method, params })); return new Promise((res, rej) => pending.set(n, { resolve: res, reject: rej })); }
 async function ev(expression) { const r = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.text); return r.result.value; }
 async function bodyText() { return (await ev('document.body.innerText')).replace(/\s+/g, ' ').trim(); }
@@ -59,6 +47,55 @@ async function api(path, options = {}, token) {
   return { status: res.status, body: await res.json().catch(() => null) };
 }
 
+// Production E2E must create its own fixtures on a fresh package database.
+const OWNER_ACCOUNT = process.env.OWNER_ACCOUNT || 'owner@qingrun.club';
+const OWNER_PASSWORD = process.env.OWNER_PASSWORD || 'Owner@2026';
+const owner = await api('/auth/login', { method: 'POST', body: { account: OWNER_ACCOUNT, password: OWNER_PASSWORD, admin: true } });
+if (!owner.body?.token) throw new Error('OWNER_LOGIN_FAILED ' + owner.status + ' ' + JSON.stringify(owner.body));
+const ownerToken = owner.body.token;
+const membership = (owner.body.memberships || []).find((item) => item.status === 'active');
+const clubs = await api('/clubs');
+const club = (clubs.body || []).find((item) => item.id === membership?.clubId) || (clubs.body || [])[0];
+if (!club) throw new Error('NO_CLUB: platform must create or bootstrap a club first');
+const CLUB_NAME = club.name;
+const pad = (n) => String(n).padStart(2, '0');
+const day = (offset) => { const d = new Date(Date.now() + offset * 86400000); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+const existingActs = await api('/activities', {}, ownerToken);
+if (!(existingActs.body || []).some((item) => item.title === '测试晨跑')) {
+  const created = await api('/activities', { method: 'POST', body: { title: '测试晨跑', tag: '轻松跑', date: day(1), startTime: '07:00', meetingArea: '东门', meetingDetail: '树下', distanceKm: 5, durationMin: 40, capacity: 20, coach: '教练', intensity: '轻松', description: '测试活动', preparation: '带水', notes: '安全第一' } }, ownerToken);
+  if (created.status !== 201) throw new Error('ACTIVITY_CREATE_FAILED ' + created.status + ' ' + JSON.stringify(created.body));
+  const published = await api('/activities/' + created.body.id + '/publish', { method: 'POST', body: {} }, ownerToken);
+  if (published.status !== 200) throw new Error('ACTIVITY_PUBLISH_FAILED ' + published.status);
+  console.log('FIXTURE activity 测试晨跑 created');
+}
+const existingChallenges = await api('/challenges', {}, ownerToken);
+if (!(existingChallenges.body || []).some((item) => item.status === 'active')) {
+  const created = await api('/challenges', { method: 'POST', body: { title: '测试挑战', description: '生产验收挑战', targetKm: 10, startAt: day(0), endAt: day(7) } }, ownerToken);
+  if (created.status !== 201) throw new Error('CHALLENGE_CREATE_FAILED ' + created.status + ' ' + JSON.stringify(created.body));
+  console.log('FIXTURE active challenge 测试挑战 created');
+}
+const existingAnnouncements = await api('/announcements', {}, ownerToken);
+if (!(existingAnnouncements.body || []).some((item) => item.title === '测试公告')) {
+  const created = await api('/announcements', { method: 'POST', body: { title: '测试公告', content: '这是生产验收使用的测试公告正文，用于验证成员端公告列表和详情。', category: 'notice', pinned: true } }, ownerToken);
+  if (created.status !== 201) throw new Error('ANNOUNCEMENT_CREATE_FAILED ' + created.status + ' ' + JSON.stringify(created.body));
+  console.log('FIXTURE announcement 测试公告 created');
+}
+console.log('FIXTURE club=' + CLUB_NAME);
+
+const browser = spawn(EDGE, [
+  '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+  '--remote-debugging-port=' + PORT, '--user-data-dir=E:/QPTapp/.edge-cdp-mobile-prod-' + suffix, 'about:blank',
+], { stdio: 'ignore' });
+
+const page = (await targets()).find((t) => t.type === 'page');
+ws = new WebSocket(page.webSocketDebuggerUrl);
+await new Promise((res, rej) => { ws.addEventListener('open', res); ws.addEventListener('error', rej); });
+ws.addEventListener('message', (e) => {
+  const m = JSON.parse(e.data);
+  if (m.id && pending.has(m.id)) { const h = pending.get(m.id); pending.delete(m.id); m.error ? h.reject(new Error(JSON.stringify(m.error))) : h.resolve(m.result); return; }
+  if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
+  if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push(m.params.args.map((a) => a.value ?? a.description ?? a.type).join(' '));
+});
 await send('Page.enable'); await send('Runtime.enable');
 await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
 await send('Page.navigate', { url: BASE }); await sleep(3500);
@@ -85,26 +122,26 @@ check('注册后进入首页', t.includes('你好，' + NAME) && t.includes('我
 await shot('03-home-no-club');
 
 check('打开跑团页', await clickText('跑团'), '');
-t = await waitText('青跑团示范社团', 15000);
-check('跑团页列出真实社团', t.includes('青跑团示范社团') && t.includes('全部跑团'), t.slice(0, 200));
+t = await waitText(CLUB_NAME, 15000);
+check('跑团页列出真实社团', t.includes(CLUB_NAME) && t.includes('全部跑团'), t.slice(0, 200));
+t = await waitText('申请加入', 15000);
 check('可以申请加入', t.includes('申请加入'), '');
 check('点击申请加入', await clickText('申请加入'), '');
 t = await waitText('入团申请已提交', 15000);
 check('进入待审核页', t.includes('入团申请已提交') && t.includes(NAME), t.slice(0, 180));
 await shot('04-pending');
 
-const owner = await api('/auth/login', { method: 'POST', body: { account: 'owner@qingrun.club', password: 'Owner@2026', admin: true } });
-const members = await api('/members', {}, owner.body.token);
-const me = members.body.find((m) => m.username === USERNAME);
+const members = await api('/members', {}, ownerToken);
+const me = (members.body || []).find((m) => m.username === USERNAME);
 check('后台能看到新申请', Boolean(me && me.status === 'pending'), me ? me.status : 'missing');
 if (me) {
-  const approved = await api('/members/' + me.id, { method: 'PATCH', body: { status: 'active', reviewNote: '生产验收通过' } }, owner.body.token);
+  const approved = await api('/members/' + me.id, { method: 'PATCH', body: { status: 'active', reviewNote: '生产验收通过' } }, ownerToken);
   check('负责人审批通过', approved.status === 200 && approved.body.status === 'active', String(approved.status));
 }
 t = await waitText('你好，' + NAME, 20000);
-check('审批后自动进入首页', t.includes('你好，' + NAME) && t.includes('青跑团示范社团'), t.slice(0, 200));
+check('审批后自动进入首页', t.includes('你好，' + NAME) && t.includes(CLUB_NAME), t.slice(0, 200));
 await shot('05-home-active');
-check('首页显示真实跑团', t.includes('青跑团示范社团') && !t.includes('康福外国语'), '');
+check('首页显示真实跑团', t.includes(CLUB_NAME) && !t.includes('康福外国语'), '');
 
 check('打开记录跑步', await clickText('记录跑步'), '');
 t = await waitText('保存记录', 10000);
@@ -131,14 +168,14 @@ t = await waitText('报名已提交', 10000);
 check('报名进入待确认', t.includes('报名已提交') && t.includes('待确认'), t.slice(0, 180));
 await shot('07-activity-pending');
 
-const acts = await api('/activities', {}, owner.body.token);
+const acts = await api('/activities', {}, ownerToken);
 const act = (acts.body || []).find((item) => item.title === '测试晨跑');
-const signups = act ? await api('/activities/' + act.id + '/signups', {}, owner.body.token) : { body: [] };
+const signups = act ? await api('/activities/' + act.id + '/signups', {}, ownerToken) : { body: [] };
 const signup = (signups.body || []).find((item) => item.memberName === NAME && item.status === 'pending');
 check('后台能看到活动报名', Boolean(signup), signup ? signup.status : 'missing');
 if (signup) {
-  const reviewed = await api('/signups/' + signup.id + '/review', { method: 'POST', body: { decision: 'approved' } }, owner.body.token);
-  const consented = await api('/signups/' + signup.id + '/consent', { method: 'POST', body: {} }, owner.body.token);
+  const reviewed = await api('/signups/' + signup.id + '/review', { method: 'POST', body: { decision: 'approved' } }, ownerToken);
+  const consented = await api('/signups/' + signup.id + '/consent', { method: 'POST', body: {} }, ownerToken);
   check('后台确认报名与监护人', reviewed.body?.status === 'approved' && consented.body?.guardianConsent === true, String(reviewed.status));
 }
 await send('Page.reload'); await sleep(3500);
@@ -174,7 +211,7 @@ await send('Page.navigate', { url: BASE }); await sleep(3000);
 await waitText('你好，' + NAME, 15000);
 check('打开我的页面', await clickText('我的'), '');
 t = await waitText('消息中心', 12000);
-check('我的页面显示真实跑团', t.includes('青跑团示范社团'), t.slice(0, 160));
+check('我的页面显示真实跑团', t.includes(CLUB_NAME), t.slice(0, 160));
 check('打开消息中心', await clickText('消息中心'), '');
 t = await waitText('报名已确认', 12000);
 check('消息中心收到报名结果', t.includes('报名已确认'), t.slice(0, 200));
