@@ -40,7 +40,6 @@ export function ActivityDetailPage() {
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
-  const [consentTarget, setConsentTarget] = useState<ActivitySignup | null>(null);
   const [checkinTarget, setCheckinTarget] = useState<CheckinTarget | null>(null);
   const [resetCheckinTarget, setResetCheckinTarget] = useState<ActivitySignup | null>(null);
   const [editOpen, setEditOpen] = useState(false);
@@ -72,7 +71,7 @@ export function ActivityDetailPage() {
     const keyword = query.trim().toLowerCase();
     return (data?.signups ?? []).filter((row) => {
       const matchesFilter = filter === 'all' || row.status === filter;
-      const matchesQuery = !keyword || [row.memberName, row.grade, row.guardianName, row.guardianPhone]
+      const matchesQuery = !keyword || [row.memberName, row.grade]
         .some((value) => value.toLowerCase().includes(keyword));
       return matchesFilter && matchesQuery;
     });
@@ -132,21 +131,6 @@ export function ActivityDetailPage() {
       reload();
     } catch (reason) {
       setReviewError(reason instanceof Error ? reason.message : '处理失败，请稍后再试。');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const recordConsent = async () => {
-    if (!consentTarget) return;
-    setBusy(true);
-    try {
-      await activityApi.recordGuardianConsent(consentTarget.id);
-      toast('已登记 ' + consentTarget.memberName + ' 的监护人同意。', 'info');
-      setConsentTarget(null);
-      reload();
-    } catch (reason) {
-      toast(reason instanceof Error ? reason.message : '登记失败。', 'error');
     } finally {
       setBusy(false);
     }
@@ -223,14 +207,11 @@ export function ActivityDetailPage() {
     if (signup.status === 'pending' && activity.status === 'published') {
       return (
         <>
-          {!signup.guardianConsent ? (
-            <Button variant="secondary" size="sm" onClick={() => setConsentTarget(signup)}>补登记同意</Button>
-          ) : null}
           <Button
             variant="primary"
             size="sm"
-            disabled={!signup.guardianConsent || full}
-            title={!signup.guardianConsent ? '先补登记监护人同意' : full ? '名额已满' : '确认报名'}
+            disabled={full}
+            title={full ? '名额已满' : '确认报名'}
             onClick={() => openReview(signup, 'approved')}
           >
             通过
@@ -336,7 +317,7 @@ export function ActivityDetailPage() {
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="搜索成员、年级或监护人"
+                placeholder="搜索成员或年级"
                 aria-label="搜索报名"
               />
             </div>
@@ -362,7 +343,6 @@ export function ActivityDetailPage() {
                   <tr>
                     <th>成员</th>
                     <th>年级 / 性别</th>
-                    <th>监护人</th>
                     <th>提交时间</th>
                     <th>状态</th>
                     <th className="align-right">操作</th>
@@ -381,17 +361,6 @@ export function ActivityDetailPage() {
                         </div>
                       </td>
                       <td>{signup.grade} · {signup.gender}</td>
-                      <td>
-                        <div className="stacked-cell">
-                          <strong>{signup.guardianName}</strong>
-                          <span>{signup.guardianPhone}</span>
-                          <span>
-                            {signup.guardianConsent
-                              ? <Badge tone="green">同意已登记</Badge>
-                              : <Badge tone="gold">待补登记</Badge>}
-                          </span>
-                        </div>
-                      </td>
                       <td className="muted-cell">{relativeTime(signup.createdAt)}</td>
                       <td>
                         <div className="stacked-cell">
@@ -418,7 +387,7 @@ export function ActivityDetailPage() {
               ? counts.approved > 0
                 ? '活动已结束，还有 ' + counts.approved + ' 人待签到。'
                 : '活动已结束，出勤已核对完，仍可撤销修正。'
-              : '通过前必须登记监护人同意；确认后成员才能看到具体集合点。'}
+              : '确认后成员才能看到具体集合点；名额满后停止确认。'}
           </p>
         </Card>
       ) : (
@@ -473,12 +442,12 @@ export function ActivityDetailPage() {
               <div className="section-head">
                 <div>
                   <h2 className="section-title">报名规则</h2>
-                  <p className="section-desc">未成年人参加线下活动，需要监护人知情。</p>
+                  <p className="section-desc">报名需要团长确认，名额有限。</p>
                 </div>
               </div>
               <ul className="checklist">
                 <li><Icon name="check" size={15} className="check-ok" /><div>提交报名后先进入待确认，不等于已被放行。</div></li>
-                <li><Icon name="check" size={15} className="check-ok" /><div>监护人同意未登记时，不能确认报名。</div></li>
+                <li><Icon name="check" size={15} className="check-ok" /><div>团长确认后才会占用名额，并开放具体集合点。</div></li>
                 <li><Icon name="check" size={15} className="check-ok" /><div>确认后才显示具体集合点，取消后重新隐藏。</div></li>
                 <li><Icon name="check" size={15} className="check-ok" /><div>名额满后停止确认；活动结束会自动关闭未处理报名。</div></li>
                 <li><Icon name="check" size={15} className="check-ok" /><div>活动结束后逐条核对签到，已参加和未到都可以撤销修正。</div></li>
@@ -536,7 +505,7 @@ export function ActivityDetailPage() {
               variant={review?.decision === 'approved' ? 'primary' : 'danger'}
               onClick={submitReview}
               loading={busy}
-              disabled={review?.decision === 'approved' && (!review.signup.guardianConsent || full)}
+              disabled={review?.decision === 'approved' && full}
             >
               {review?.decision === 'approved' ? '确认报名' : '确认取消'}
             </Button>
@@ -547,15 +516,7 @@ export function ActivityDetailPage() {
           <div className="review-form">
             <div className="review-context">
               <p>{review.signup.memberName} · {review.signup.grade} · {review.signup.gender}</p>
-              <span>监护人 {review.signup.guardianName} · {review.signup.guardianPhone}</span>
-              <span>{review.signup.guardianConsent ? '监护人同意已登记' : '监护人同意未登记'}</span>
             </div>
-            {review.decision === 'approved' && !review.signup.guardianConsent ? (
-              <div className="inline-warning">
-                <Icon name="alert" size={16} />
-                <span>还没登记监护人同意。先在名单里补登记，再回来确认报名。</span>
-              </div>
-            ) : null}
             {review.decision === 'approved' && full ? (
               <div className="inline-warning">
                 <Icon name="alert" size={16} />
@@ -571,7 +532,7 @@ export function ActivityDetailPage() {
               rows={3}
               value={reviewNote}
               onChange={(event) => setReviewNote(event.target.value)}
-              placeholder={review.decision === 'approved' ? '例如：已电话联系监护人确认' : '例如：监护人临时有事，本次不参加'}
+              placeholder={review.decision === 'approved' ? '例如：已确认报名信息' : '例如：时间冲突，本次不参加'}
               maxLength={160}
             />
             {reviewError ? (
@@ -580,16 +541,6 @@ export function ActivityDetailPage() {
           </div>
         ) : null}
       </Modal>
-
-      <ConfirmDialog
-        open={Boolean(consentTarget)}
-        title="登记监护人同意？"
-        description={(consentTarget?.memberName ?? '这位成员') + ' 的监护人已了解活动时间、集合地点和安全说明，并同意参加。登记后还需要团长单独确认报名。'}
-        confirmText="已联系监护人"
-        loading={busy}
-        onConfirm={recordConsent}
-        onClose={() => { if (!busy) setConsentTarget(null); }}
-      />
 
       <ConfirmDialog
         open={Boolean(checkinTarget)}

@@ -182,7 +182,7 @@ export default function ActivitiesScreen() {
       <Card style={styles.noteCard}>
         <Text style={styles.noteTitle}>报名不等于被放行</Text>
         <Text style={styles.noteBody}>
-          未成年人提交报名后，团长会联系监护人确认。确认前不会显示具体集合点，也不会把联系方式交给其他参与者。
+          提交报名后，团长会确认你的报名信息。确认前不会显示具体集合点，也不会把联系方式交给其他参与者。
         </Text>
         <View style={styles.noteDivider} />
         <Text style={styles.noteTitle}>赛后出勤由团长核对</Text>

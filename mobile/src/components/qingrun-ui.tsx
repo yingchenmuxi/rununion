@@ -40,9 +40,13 @@ export function SectionTitle({ title, action, onAction }: { title: string; actio
     <View style={styles.sectionTitleRow}>
       <Text style={styles.sectionTitle}>{title}</Text>
       {action ? (
-        <Pressable accessibilityRole="button" onPress={onAction} hitSlop={8}>
-          <Text style={styles.sectionAction}>{action}</Text>
-        </Pressable>
+        onAction ? (
+          <Pressable accessibilityRole="button" onPress={onAction} hitSlop={8}>
+            <Text style={styles.sectionAction}>{action}</Text>
+          </Pressable>
+        ) : (
+          <Text style={styles.sectionActionMuted}>{action}</Text>
+        )
       ) : null}
     </View>
   );
@@ -71,6 +75,20 @@ export function Avatar({ label, size = 36, tone = 0 }: { label: string; size?: n
       ]}>
       <Text style={[styles.avatarText, { color: avatarTextPalette[i], fontSize: size * 0.38 }]}>{label}</Text>
     </View>
+  );
+}
+
+export function HeaderProfile({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="我的资料"
+      onPress={onPress}
+      hitSlop={8}
+      style={styles.headerProfile}>
+      <Text style={styles.headerProfileLabel}>我的</Text>
+      <Avatar label={label} size={34} />
+    </Pressable>
   );
 }
 
@@ -243,10 +261,13 @@ const styles = StyleSheet.create({
   },
   sectionTitle: { fontSize: 18, fontWeight: '800', color: colors.ink, letterSpacing: 0.2 },
   sectionAction: { fontSize: 12, fontWeight: '700', color: colors.brand },
+  sectionActionMuted: { fontSize: 12, fontWeight: '600', color: colors.muted },
   pill: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: radius.pill, alignSelf: 'flex-start' },
   pillText: { fontSize: 10, fontWeight: '700', letterSpacing: 0.2 },
   avatar: { alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontWeight: '800' },
+  headerProfile: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  headerProfileLabel: { fontSize: 11, fontWeight: '700', color: colors.muted },
   stat: { alignItems: 'flex-start' },
   statValue: { fontSize: 18, fontWeight: '800', color: colors.ink },
   statLabel: { fontSize: 10, fontWeight: '600', color: colors.muted, marginTop: 2 },

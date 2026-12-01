@@ -177,8 +177,7 @@ const signup = (signups.body || []).find((item) => item.memberName === NAME && i
 check('后台能看到活动报名', Boolean(signup), signup ? signup.status : 'missing');
 if (signup) {
   const reviewed = await api('/signups/' + signup.id + '/review', { method: 'POST', body: { decision: 'approved' } }, ownerToken);
-  const consented = await api('/signups/' + signup.id + '/consent', { method: 'POST', body: {} }, ownerToken);
-  check('后台确认报名与监护人', reviewed.body?.status === 'approved' && consented.body?.guardianConsent === true, String(reviewed.status));
+  check('后台确认报名', reviewed.body?.status === 'approved', String(reviewed.status));
 }
 await send('Page.reload'); await sleep(3500);
 t = await waitText('已确认', 12000);

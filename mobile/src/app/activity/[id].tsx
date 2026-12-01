@@ -134,7 +134,7 @@ export default function ActivityDetailScreen() {
       return;
     }
     const result = await signup(activity.id);
-    if (result === 'joined') setFeedback('报名已提交，等团长联系监护人确认。');
+    if (result === 'joined') setFeedback('报名已提交，等团长确认。');
     if (result === 'already') setFeedback('你已经报过这场活动了。');
     if (result === 'full') setFeedback('名额刚好满了，可以看看其他场次。');
     if (result === 'closed') setFeedback('这场活动已经结束。');
@@ -144,7 +144,7 @@ export default function ActivityDetailScreen() {
 
   const signupNote = isSignedUp
     ? status === 'pending'
-      ? '团长会在活动前联系你和监护人，确认后集合点会一直可见。'
+      ? '团长会在活动前确认报名，确认后集合点会一直可见。'
       : '已确认。出发前如身体不适，取消报名即可，不必解释。'
     : isEnded
       ? attended
@@ -158,7 +158,7 @@ export default function ActivityDetailScreen() {
         ? '这次报名已经取消，名额已经释放。如果还想去，可以重新报名。'
         : full
           ? '名额已满，可以等有人取消，或先报名下一场。'
-          : '提交后需团长与监护人确认，不会因为点了一下就直接放行。';
+          : '提交后需团长确认，不会因为点了一下就直接放行。';
 
   return (
     <Screen>
@@ -281,7 +281,7 @@ export default function ActivityDetailScreen() {
       <SectionTitle title="安全说明" />
       <Card style={styles.safetyCard}>
         <Text style={styles.safetyText}>
-          活动由学校社团或同城跑团组织，平台只负责展示与报名记录。未成年人参加线下活动，需要监护人知情；遇到天气预警、身体不适或集合点变更，以团长通知为准。
+          活动由学校社团或同城跑团组织，平台只负责展示与报名记录。参加线下活动请注意安全；遇到天气预警、身体不适或集合点变更，以团长通知为准。
         </Text>
         <Pressable onPress={() => router.push('/activities')} style={styles.safetyLink}>
           <Text style={styles.safetyLinkText}>看看其他活动 ›</Text>

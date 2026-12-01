@@ -24,7 +24,7 @@ export const CHARITY_ENTRIES: CharityEntry[] = [
   },
   {
     id: 'ch-002', date: '11 月 09 日', title: '区级青少年 5K 参赛名额', item: '名额', quantity: '4 个',
-    source: '青跑团公益组', note: '含报名费与往返交通，监护人知情后使用。', status: '已落实',
+    source: '青跑团公益组', note: '含报名费与往返交通，用于本次公益行动。', status: '已落实',
   },
   {
     id: 'ch-003', date: '10 月 26 日', title: '周末训练陪伴', item: '教练时间', quantity: '18 小时',

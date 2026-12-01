@@ -4,9 +4,9 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 
 import {
   AppHeader,
-  Avatar,
   Card,
   DemoNote,
+  HeaderProfile,
   Pill,
   PrimaryButton,
   Screen,
@@ -89,7 +89,7 @@ export default function SchoolScreen() {
       <AppHeader
         title="跑团"
         subtitle="找到身边一起跑的人，互通消息、共享资源。"
-        right={<Avatar label={profile?.nickname.slice(0, 1) ?? '同'} size={38} />}
+        right={<HeaderProfile label={profile?.nickname.slice(0, 1) ?? '同'} onPress={() => router.push('/profile')} />}
       />
 
       {myClub ? (
@@ -166,7 +166,11 @@ export default function SchoolScreen() {
         );
       })}
 
-      <SectionTitle title="全部跑团" action={hasActiveClub ? '已加入 1 个' : '公开注册'} />
+      <SectionTitle
+        title="全部跑团"
+        action={hasActiveClub ? '已加入 1 个' : '申请入驻'}
+        onAction={hasActiveClub ? undefined : () => router.push('/club-apply')}
+      />
       {clubsLoading ? (
         <Card style={styles.loadingCard}><ActivityIndicator color={colors.brand} /><Text style={styles.emptyText}>正在读取跑团列表…</Text></Card>
       ) : clubs.length === 0 ? (
@@ -295,7 +299,7 @@ export default function SchoolScreen() {
       <Card style={styles.safetyCard}>
         <Text style={styles.safetyTitle}>一起跑，也要安全地跑</Text>
         <Text style={styles.safetyBody}>
-          未成年人参加线下活动需监护人知情同意；活动页默认不公开精确集合位置，仅报名成功后可见。
+          参加线下活动请注意安全；活动页默认不公开精确集合位置，仅报名成功后可见。
         </Text>
       </Card>
 

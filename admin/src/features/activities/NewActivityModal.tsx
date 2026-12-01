@@ -136,7 +136,7 @@ export function NewActivityModal({
       title={editing ? '编辑活动' : '发布新活动'}
       description={editing
         ? '修改会同步到成员端；已报名的成员会收到一条变更消息。集合点和具体位置改动后，请确认还能按时集合。'
-        : '面向社团成员的线下活动。未成年人报名后先进入待确认，团长联系监护人后再放行。'}
+        : '面向社团成员的线下活动。报名后先进入待确认，团长确认后再开放具体集合点。'}
       size="lg"
       onClose={() => { if (!saving) onClose(); }}
       footer={(

@@ -184,9 +184,7 @@ export function AuthScreen() {
               disabled={submitting}
               style={styles.submit}
             />
-            <Text style={styles.formFootnote}>
-              注册即表示你同意仅将资料用于跑团活动与成长记录。未满 18 岁参加线下活动需监护人知情同意。
-            </Text>
+            <Text style={styles.formFootnote}>注册即表示你同意仅将资料用于跑团活动与成长记录。</Text>
           </View>
         )}
       </Card>

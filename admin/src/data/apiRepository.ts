@@ -166,10 +166,6 @@ export const apiAdminRepository: AdminRepository = {
     return activityApi.reviewActivitySignup(id, decision, note);
   },
 
-  recordGuardianConsent(id: string): Promise<ActivitySignup> {
-    return activityApi.recordGuardianConsent(id);
-  },
-
   checkinActivitySignup(id: string, result: 'attended' | 'absent'): Promise<ActivitySignup> {
     return activityApi.checkinActivitySignup(id, result);
   },

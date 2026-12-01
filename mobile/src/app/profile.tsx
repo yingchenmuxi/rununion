@@ -182,17 +182,6 @@ export default function ProfileScreen() {
           />
         </View>
         <Text style={styles.privacyNote}>公开范围不含精确轨迹；未成年人默认关闭。</Text>
-        <Divider />
-        <Pressable
-          onPress={() => notify('监护人授权：正式版会发送授权链接给监护人')}
-          style={styles.guardianRow}>
-          <View style={styles.guardianText}>
-            <Text style={styles.switchTitle}>监护人授权</Text>
-            <Text style={styles.switchHint}>参加线下活动前需完成</Text>
-          </View>
-          <Pill text="待完成" tone="gold" />
-        </Pressable>
-        <Text style={styles.privacyNote}>未满 18 岁参加线下活动，需要监护人知情并确认活动风险。</Text>
       </Card>
 
       <SectionTitle title="设置" />
@@ -259,8 +248,6 @@ const styles = StyleSheet.create({
   switchTitle: { fontSize: 13, fontWeight: '700', color: colors.ink },
   switchHint: { fontSize: 10, color: colors.muted },
   privacyNote: { marginTop: 6, fontSize: 9, lineHeight: 15, color: colors.muted },
-  guardianRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  guardianText: { flex: 1, gap: 3 },
   demoCard: { padding: space.lg },
   demoTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   demoTitle: { fontSize: 15, fontWeight: '800', color: colors.ink },

@@ -359,16 +359,6 @@ export class MockAdminRepository implements AdminRepository {
     return clone(target);
   }
 
-  async recordGuardianConsent(id: string): Promise<ActivitySignup> {
-    await wait(140);
-    const signup = this.activitySignups.find((item) => item.id === id);
-    if (!signup) throw new Error('报名记录不存在。');
-    if (signup.guardianConsent) throw new Error('监护人同意已经登记过了。');
-    if (signup.status !== 'pending') throw new Error('只有待确认的报名可以补登记监护人同意。');
-    signup.guardianConsent = true;
-    return clone(signup);
-  }
-
   async checkinActivitySignup(id: string, result: 'attended' | 'absent'): Promise<ActivitySignup> {
     await wait(160);
     const signup = this.activitySignups.find((item) => item.id === id);
@@ -409,7 +399,6 @@ export class MockAdminRepository implements AdminRepository {
     if (activity.status !== 'published') throw new Error('活动不在报名中，不能修改报名状态。');
     if (signup.status !== 'pending') throw new Error('这条报名已经处理过了。');
     if (decision === 'approved') {
-      if (!signup.guardianConsent) throw new Error('监护人同意还没登记，先联系监护人补充，再确认报名。');
       const confirmed = this.activitySignups.filter((item) => item.activityId === activity.id && (item.status === 'approved' || item.status === 'attended' || item.status === 'absent')).length;
       if (confirmed >= activity.capacity) throw new Error('名额已满，无法再确认报名。');
     }

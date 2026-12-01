@@ -438,8 +438,6 @@ async function handle(req, res) {
       const decision = body.decision === 'declined' ? 'declined' : 'approved';
       db.prepare('UPDATE activity_signups SET status=?, reviewed_at=?, review_note=? WHERE id=?').run(decision, nowIso(), clampText(body.note, 200), signup.id);
       addNotification({ clubId: club.id, userId: signup.user_id, type: decision === 'approved' ? 'activity_confirmed' : 'activity_declined', activityId: activity.id, title: (decision === 'approved' ? '报名已确认：' : '报名未通过：') + activity.title, body: decision === 'approved' ? activity.date + ' ' + activity.start_time + ' 在' + activity.meeting_area + '集合。' : (clampText(body.note, 200) || '团长已取消这次报名。') });
-    } else if (action === 'consent') {
-      db.prepare('UPDATE activity_signups SET guardian_consent = 1 WHERE id = ?').run(signup.id);
     } else if (action === 'checkin') {
       const body = await readBody(req);
       const result = body.result === 'absent' ? 'absent' : 'attended';

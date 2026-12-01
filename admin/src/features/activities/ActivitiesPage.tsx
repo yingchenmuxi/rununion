@@ -72,7 +72,7 @@ export function ActivitiesPage() {
     <div>
       <PageHeader
         title="活动"
-        description="发布线下活动、审核报名、赛后核对签到。确认监护人知情后再放行集合点，活动只面向本社团成员。"
+        description="发布线下活动、审核报名、赛后核对签到。团长确认报名后开放具体集合点，活动只面向本社团成员。"
         actions={<Button variant="primary" icon="plus" onClick={() => setCreateOpen(true)}>发布活动</Button>}
       />
 

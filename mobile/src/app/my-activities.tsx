@@ -85,7 +85,7 @@ export default function MyActivitiesScreen() {
               </Text>
               <View style={styles.cardFooter}>
                 <Text style={styles.footerHint}>
-                  {status === 'pending' ? '团长会联系监护人确认，确认后集合点可见' : '集合点与准备事项已开放'}
+                  {status === 'pending' ? '等待团长确认，确认后集合点可见' : '集合点与准备事项已开放'}
                 </Text>
                 <Text style={styles.chevron}>›</Text>
               </View>

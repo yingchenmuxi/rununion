@@ -233,7 +233,7 @@ export default function ClubApplyScreen() {
 
       <Card style={styles.safetyCard}>
         <Text style={styles.safetyTitle}>提交前请确认</Text>
-        <Text style={styles.safetyBody}>你确实是这个跑团的负责人或发起人；跑团面向青少年时，线下活动需要监护人知情同意。平台会核对学校和联系方式。</Text>
+        <Text style={styles.safetyBody}>你确实是这个跑团的负责人或发起人；平台会核对学校和联系方式。</Text>
       </Card>
     </Screen>
   );

@@ -38,7 +38,9 @@ export default function ClubScreen() {
         <Pressable onPress={() => router.back()} hitSlop={10}>
           <Text style={styles.back}>‹ 返回</Text>
         </Pressable>
-        <Pill text="跑团活动" tone="neutral" />
+        <Pressable accessibilityRole="button" onPress={() => router.push('/activities')} hitSlop={8}>
+          <Text style={styles.topAction}>全部活动 ›</Text>
+        </Pressable>
       </View>
 
       <Text style={styles.title}>跑团主页</Text>
@@ -157,7 +159,7 @@ export default function ClubScreen() {
       <Card style={styles.safetyCard}>
         <Text style={styles.safetyTitle}>一起跑，也要安全地跑</Text>
         <Text style={styles.safetyBody}>
-          未成年人参加线下活动需监护人知情同意；集合点只在报名确认后显示。公告和活动信息都以团长发布的最新版本为准。
+          参加线下活动请注意安全；集合点只在报名确认后显示。公告和活动信息都以团长发布的最新版本为准。
         </Text>
       </Card>
 
@@ -170,6 +172,7 @@ export default function ClubScreen() {
 const styles = StyleSheet.create({
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: space.md },
   back: { fontSize: 14, fontWeight: '700', color: colors.brand },
+  topAction: { fontSize: 12, fontWeight: '700', color: colors.brand },
   title: { fontSize: 30, fontWeight: '800', color: colors.ink, letterSpacing: -0.6 },
   subtitle: { marginTop: 6, fontSize: 13, lineHeight: 20, color: colors.muted },
   hero: { marginTop: space.lg, padding: space.lg },

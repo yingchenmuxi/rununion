@@ -136,7 +136,7 @@ export default function HomeScreen() {
               <Text style={styles.clubName} numberOfLines={1}>
                 {clubName || '还没有加入跑团'}
               </Text>
-              <Pill text={clubName ? '已加入' : '公开注册'} tone={clubName ? 'green' : 'gold'} />
+              <Pill text={clubName ? '已加入' : '未加入'} tone={clubName ? 'green' : 'neutral'} />
             </View>
             <Text style={styles.clubMeta}>
               {clubName

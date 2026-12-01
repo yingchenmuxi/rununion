@@ -4,9 +4,9 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import {
   AppHeader,
-  Avatar,
   Card,
   DemoNote,
+  HeaderProfile,
   Pill,
   ProgressBar,
   Screen,
@@ -49,7 +49,7 @@ export default function GrowthScreen() {
       <AppHeader
         title="成长"
         subtitle="不追速度，只记录坚持。"
-        right={<Avatar label={mock.user.initial} size={38} />}
+        right={<HeaderProfile label={mock.user.initial} onPress={() => router.push('/profile')} />}
       />
 
       <Card style={styles.summary}>

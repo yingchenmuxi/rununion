@@ -47,10 +47,6 @@ export const activityApi = {
     return apiPost<ActivitySignup>('/signups/' + encodeURIComponent(id) + '/review', { decision, note });
   },
 
-  async recordGuardianConsent(id: string): Promise<ActivitySignup> {
-    return apiPost<ActivitySignup>('/signups/' + encodeURIComponent(id) + '/consent');
-  },
-
   async checkinActivitySignup(id: string, result: 'attended' | 'absent'): Promise<ActivitySignup> {
     return apiPost<ActivitySignup>('/signups/' + encodeURIComponent(id) + '/checkin', { result });
   },
