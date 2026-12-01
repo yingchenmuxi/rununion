@@ -157,6 +157,43 @@ export interface PlatformClub {
   guardianConsent: boolean;
 }
 
+export type ClubApplicationStatus = 'pending' | 'approved' | 'rejected';
+
+export interface ClubApplicationApplicant {
+  id: string;
+  name: string;
+  username: string;
+  email: string;
+  grade: string;
+}
+
+export interface PlatformClubApplication {
+  id: string;
+  status: ClubApplicationStatus;
+  clubName: string;
+  school: string;
+  province: string;
+  city: string;
+  kind: ClubKind;
+  description: string;
+  contact: string;
+  applicant: ClubApplicationApplicant;
+  reviewNote: string;
+  reviewedAt: string | null;
+  createdAt: string;
+  clubId: string | null;
+}
+
+export interface ClubApplicationReviewInput {
+  decision: 'approve' | 'reject';
+  reviewNote?: string;
+}
+
+export interface ClubApplicationReviewResult {
+  application: PlatformClubApplication;
+  club?: PlatformClub;
+}
+
 export interface NewPlatformClubInput {
   name: string;
   school: string;
@@ -280,10 +317,12 @@ export interface PlatformOverviewData {
   users: number;
   weeklyKm: number;
   pendingClubs: number;
+  pendingApplications: number;
   pendingReports: number;
   pendingUsers: number;
   highRiskReports: number;
   pendingClubList: PlatformClub[];
+  pendingApplicationList: PlatformClubApplication[];
   pendingReportList: PlatformReport[];
   weeklyTrend: PlatformWeeklyPoint[];
   cities: PlatformCityStat[];

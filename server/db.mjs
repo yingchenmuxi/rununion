@@ -174,7 +174,26 @@ CREATE TABLE IF NOT EXISTS audit_logs (
   created_at TEXT NOT NULL,
   ip TEXT NOT NULL DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS club_applications (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  club_name TEXT NOT NULL,
+  school TEXT NOT NULL DEFAULT '',
+  province TEXT NOT NULL DEFAULT '',
+  city TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL DEFAULT 'school',
+  description TEXT NOT NULL DEFAULT '',
+  contact TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending',
+  review_note TEXT NOT NULL DEFAULT '',
+  reviewed_by TEXT,
+  reviewed_at TEXT,
+  created_club_id TEXT,
+  created_at TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_members_club ON club_members(club_id, status);
+CREATE INDEX IF NOT EXISTS idx_club_applications_user ON club_applications(user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_club_applications_status ON club_applications(status, created_at);
 CREATE INDEX IF NOT EXISTS idx_runs_club_date ON runs(club_id, date);
 CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications(user_id, created_at);
 `);

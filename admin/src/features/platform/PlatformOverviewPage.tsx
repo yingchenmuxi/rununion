@@ -5,7 +5,7 @@ import { formatKm, relativeTime } from '../../lib/format';
 import { Button, Card, EmptyState, PageHeader, Spinner } from '../../components/ui/primitives';
 import { Icon, type IconName } from '../../components/ui/Icon';
 import type { PlatformOverviewActivity, PlatformOverviewData } from '../../types/models';
-import { ClubStatusBadge, ReportStatusBadge } from './platformUi';
+import { ClubApplicationStatusBadge, ReportStatusBadge } from './platformUi';
 
 const activityIcon: Record<PlatformOverviewActivity['type'], IconName> = {
   club: 'shield',
@@ -73,24 +73,24 @@ export function PlatformOverviewPage() {
       <div className="overview-grid">
         <Card className="panel">
           <div className="panel-head">
-            <div><h2>待审核社团</h2><p>通过后才会出现在成员端，并标记为已认证。</p></div>
-            <span className="panel-head-icon"><Icon name="shield" size={19} /></span>
+            <div><h2>待审核入驻</h2><p>通过后立即开通社团，并把申请人现有账号设为负责人。</p></div>
+            <Link to="/platform/applications" className="text-link">全部申请 <Icon name="chevronRight" size={13} /></Link>
           </div>
-          {data.pendingClubList.length === 0 ? (
-            <EmptyState icon="check" title="暂时没有待审核社团" description="新的入驻申请会出现在这里。" />
+          {data.pendingApplicationList.length === 0 ? (
+            <EmptyState icon="check" title="暂时没有待审核入驻" description="跑团在手机端提交申请后，会出现在这里。" />
           ) : (
             <div className="pending-list">
-              {data.pendingClubList.map((club) => (
-                <div className="pending-item" key={club.id}>
-                  <span className="club-mini-mark">{club.name.slice(0, 1)}</span>
+              {data.pendingApplicationList.map((application) => (
+                <div className="pending-item" key={application.id}>
+                  <span className="club-mini-mark">{application.clubName.slice(0, 1)}</span>
                   <div className="pending-copy">
-                    <div className="pending-name"><strong>{club.name}</strong><span>{club.city} · {club.kind === 'school' ? '学校社团' : '社区跑团'}</span></div>
-                    <p>{club.intro}</p>
-                    <small>负责人 {club.ownerName} · {relativeTime(club.createdAt)}提交</small>
+                    <div className="pending-name"><strong>{application.clubName}</strong><span>{application.city} · {application.kind === 'school' ? '学校社团' : '社区跑团'}</span></div>
+                    <p>{application.description || application.school}</p>
+                    <small>申请人 {application.applicant.name} · {relativeTime(application.createdAt)}提交</small>
                   </div>
                   <div className="pending-actions">
-                    <ClubStatusBadge status={club.status} />
-                    <Link to={'/platform/clubs/' + club.id}><Button size="sm" variant="secondary">查看</Button></Link>
+                    <ClubApplicationStatusBadge status={application.status} />
+                    <Link to="/platform/applications"><Button size="sm" variant="secondary">审核</Button></Link>
                   </div>
                 </div>
               ))}

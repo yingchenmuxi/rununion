@@ -53,7 +53,7 @@ export function AdminLayout() {
             <Icon name="shield" size={16} />
             <span>数据保存在社团自己的服务器</span>
           </div>
-          <div className="sidebar-version">V0.3 · 社团运营</div>
+          <div className="sidebar-version">V0.4 · 社团运营</div>
         </div>
       </aside>
 

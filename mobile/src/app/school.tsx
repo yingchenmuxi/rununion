@@ -12,12 +12,18 @@ import {
   Screen,
   SectionTitle,
 } from '@/components/qingrun-ui';
-import { colors, mock, radius, space } from '@/constants/qingrun';
+import { colors, radius, space } from '@/constants/qingrun';
+import { ADMIN_URL } from '@/lib/apiClient';
 import { useActivities } from '@/features/activities/ActivityContext';
 import { useAnnouncements } from '@/features/announcements/AnnouncementContext';
 import { ANNOUNCEMENT_META, formatAnnouncementDate } from '@/features/announcements/announcementData';
 import { useAuth } from '@/features/auth/AuthContext';
-import { listClubs, type ClubSummary } from '@/features/auth/memberApi';
+import {
+  getMyClubApplication,
+  listClubs,
+  type ClubApplication,
+  type ClubSummary,
+} from '@/features/auth/memberApi';
 
 export default function SchoolScreen() {
   const router = useRouter();
@@ -25,6 +31,7 @@ export default function SchoolScreen() {
   const { activities, upcomingActivities, getSignupStatus, signupCount } = useActivities();
   const { announcements, refresh: refreshAnnouncements } = useAnnouncements();
   const [clubs, setClubs] = useState<ClubSummary[]>([]);
+  const [application, setApplication] = useState<ClubApplication | null>(null);
   const [clubsLoading, setClubsLoading] = useState(true);
   const [joiningId, setJoiningId] = useState('');
   const [notice, setNotice] = useState('');
@@ -39,11 +46,21 @@ export default function SchoolScreen() {
     }
   }, []);
 
+  const loadApplication = useCallback(async () => {
+    try {
+      const result = await getMyClubApplication();
+      setApplication(result.application);
+    } catch {
+      // Application status is supplementary; keep the rest of the page usable.
+    }
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
       void refreshAnnouncements();
       void loadClubs();
-    }, [refreshAnnouncements, loadClubs]),
+      void loadApplication();
+    }, [refreshAnnouncements, loadClubs, loadApplication]),
   );
 
   const activeMembership = memberships.find((item) => item.status === 'active');
@@ -51,6 +68,12 @@ export default function SchoolScreen() {
   const myClub = clubs.find((item) => item.id === activeMembership?.clubId);
   const pendingClub = clubs.find((item) => item.id === pendingMembership?.clubId);
   const hasActiveClub = Boolean(activeMembership);
+  const ownedMembership = memberships.find((item) => item.status === 'active' && item.role === 'owner');
+  const applicationPending = application?.status === 'pending';
+  const applicationApproved = application?.status === 'approved';
+  const applicationRejected = application?.status === 'rejected';
+  const entryPill = applicationPending ? '审核中' : applicationApproved ? '已通过' : applicationRejected ? '已退回' : ownedMembership ? '负责人' : '公开申请';
+  const entryPillTone = applicationPending ? 'gold' : applicationApproved ? 'green' : applicationRejected ? 'coral' : 'green';
 
   const handleJoin = async (club: ClubSummary) => {
     setJoiningId(club.id);
@@ -66,7 +89,7 @@ export default function SchoolScreen() {
       <AppHeader
         title="跑团"
         subtitle="找到身边一起跑的人，互通消息、共享资源。"
-        right={<Avatar label={profile?.nickname.slice(0, 1) ?? mock.user.initial} size={38} />}
+        right={<Avatar label={profile?.nickname.slice(0, 1) ?? '同'} size={38} />}
       />
 
       {myClub ? (
@@ -236,14 +259,37 @@ export default function SchoolScreen() {
       <SectionTitle title="全国跑团入驻" />
       <Card style={styles.entryCard}>
         <View style={styles.entryTop}>
-          <Pill text="平台开通" tone="gold" />
+          <Pill text={entryPill} tone={entryPillTone} />
           <Text style={styles.entryMeta}>面向全国</Text>
         </View>
-        <Text style={styles.entryTitle}>把你的跑团，接进一张共同的地图</Text>
-        <Text style={styles.entryBody}>
-          各地青少年跑团可登记入驻，互通活动消息、共享教练与场地资源。当前版本由平台在后台开通社团，自助入驻稍后开放。
+        <Text style={styles.entryTitle}>
+          {applicationPending
+            ? '入驻申请审核中'
+            : applicationApproved
+              ? '你的跑团已经开通'
+              : applicationRejected
+                ? '申请还需要补充资料'
+                : ownedMembership
+                  ? '你正在负责 ' + ownedMembership.clubName
+                  : '把你的跑团，接进一张共同的地图'}
         </Text>
-        <PrimaryButton label="入驻申请即将开放" variant="light" disabled style={styles.entryButton} />
+        <Text style={styles.entryBody}>
+          {applicationPending
+            ? '「' + application?.clubName + '」已提交，平台正在核对学校和联系方式。审核结果会发到消息中心。'
+            : applicationApproved
+              ? '「' + application?.clubName + '」已经开通，你现在是负责人。用电脑打开 ' + ADMIN_URL.replace('https://', '') + '，用当前账号登录即可管理成员和活动。'
+              : applicationRejected
+                ? '「' + application?.clubName + '」的申请被退回：' + (application?.reviewNote || '资料还不够完整。') + ' 补充后可以重新提交。'
+                : ownedMembership
+                  ? '社团管理请用电脑打开 ' + ADMIN_URL.replace('https://', '') + '，用当前账号登录。手机端继续记录跑步、查看活动和公告。'
+                  : '用当前账号填写跑团名称、学校和联系方式。平台审核通过后直接开通，你的账号就是负责人，不需要初始密码。'}
+        </Text>
+        <PrimaryButton
+          label={applicationPending ? '查看申请进度' : applicationApproved ? '查看入驻结果' : applicationRejected ? '修改并重新提交' : ownedMembership ? '查看跑团' : '申请入驻'}
+          variant={application || ownedMembership ? 'light' : 'brand'}
+          onPress={() => router.push(application || ownedMembership ? (ownedMembership && !application ? '/club' : '/club-apply') : '/club-apply')}
+          style={styles.entryButton}
+        />
       </Card>
 
       <Card style={styles.safetyCard}>

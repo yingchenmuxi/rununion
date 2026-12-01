@@ -59,6 +59,31 @@ export function clubView(club, options = {}) {
   };
 }
 
+export function clubApplicationView(row) {
+  return {
+    id: row.id,
+    status: row.status,
+    clubName: row.club_name,
+    school: row.school || '',
+    province: row.province || '',
+    city: row.city || '',
+    kind: row.kind === 'community' ? 'community' : 'school',
+    description: row.description || '',
+    contact: row.contact || '',
+    applicant: {
+      id: row.user_id,
+      name: row.applicant_name || '',
+      username: row.applicant_username || '',
+      email: row.applicant_email || '',
+      grade: row.applicant_grade || '',
+    },
+    reviewNote: row.review_note || '',
+    reviewedAt: row.reviewed_at || '',
+    createdAt: row.created_at,
+    clubId: row.created_club_id || '',
+  };
+}
+
 export function activityBase(row) {
   return {
     id: row.id, title: row.title, tag: row.tag, date: row.date, startTime: row.start_time,

@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { db, bootstrap, nowIso, newId, today, weekStart, hashPassword, verifyPassword, createSession, userByToken, publicUser, membershipFor, clubsForUser, activeClubForUser, ownedClub, addNotification, activeMemberIds, audit, json } from './db.mjs';
-import { listMembers, memberView, clubView, activityBase, activitySummary, listActivities, signupView, listRuns, runView, paceLabel, announcementView, challengeView, challengeStatus, notificationView, overview } from './views.mjs';
+import { listMembers, memberView, clubView, clubApplicationView, activityBase, activitySummary, listActivities, signupView, listRuns, runView, paceLabel, announcementView, challengeView, challengeStatus, notificationView, overview } from './views.mjs';
 
 const PORT = Number(process.env.PORT || 8090);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -70,6 +70,30 @@ function int(value, fallback = 0) { const n = Number(value); return Number.isFin
 function clampText(value, max) { return String(value || '').trim().slice(0, max); }
 function isoDay(value) { return String(value || '').slice(0, 10); }
 
+const rateBuckets = new Map();
+function rateLimit(key, max, windowMs) {
+  const now = Date.now();
+  let bucket = rateBuckets.get(key);
+  if (!bucket || bucket.resetAt <= now) {
+    bucket = { count: 0, resetAt: now + windowMs };
+    rateBuckets.set(key, bucket);
+  }
+  bucket.count += 1;
+  if (bucket.count > max) {
+    const minutes = Math.max(1, Math.ceil((bucket.resetAt - now) / 60000));
+    throw new HttpError(429, '操作太频繁，请 ' + minutes + ' 分钟后再试。', 'rate_limited');
+  }
+  if (rateBuckets.size > 5000) {
+    for (const [name, item] of rateBuckets) if (item.resetAt <= now) rateBuckets.delete(name);
+  }
+}
+
+const CLUB_APPLICATION_SELECT = `SELECT a.*, u.name AS applicant_name, u.username AS applicant_username, u.email AS applicant_email, u.grade AS applicant_grade
+  FROM club_applications a JOIN users u ON u.id = a.user_id`;
+function findClubApplication(where, ...params) {
+  return db.prepare(CLUB_APPLICATION_SELECT + ' WHERE ' + where).get(...params);
+}
+
 function clubMembershipView(row, club) {
   return {
     clubId: club.id, clubName: club.name, status: row.status, role: row.role,
@@ -100,7 +124,7 @@ async function handle(req, res) {
 
   if (method === 'GET' && path === '/health') {
     const count = (table) => db.prepare('SELECT COUNT(*) AS n FROM ' + table).get().n;
-    return send(res, 200, { ok: true, users: count('users'), clubs: count('clubs'), members: count('club_members'), activities: count('activities'), signups: count('activity_signups'), notifications: count('notifications'), announcements: count('announcements'), invites: count('invites'), runs: count('runs'), challenges: count('challenges'), serves: 'production-api' });
+    return send(res, 200, { ok: true, users: count('users'), clubs: count('clubs'), members: count('club_members'), activities: count('activities'), signups: count('activity_signups'), notifications: count('notifications'), announcements: count('announcements'), invites: count('invites'), runs: count('runs'), challenges: count('challenges'), applications: count('club_applications'), serves: 'production-api' });
   }
 
   if (method === 'POST' && path === '/auth/register') {
@@ -128,6 +152,7 @@ async function handle(req, res) {
     const body = await readBody(req);
     const account = String(body.account || body.username || body.email || '').trim().toLowerCase();
     const password = String(body.password || '');
+    rateLimit('login:' + (req.socket.remoteAddress || 'local') + ':' + account, 20, 600000);
     const user = db.prepare('SELECT * FROM users WHERE lower(username) = ? OR lower(email) = ? LIMIT 1').get(account, account);
     if (!user || !verifyPassword(password, user.password_hash)) throw new HttpError(401, '账号或密码不对。', 'invalid_credentials');
     if (user.status !== 'active') throw new HttpError(403, '这个账号已被暂停，请联系管理员。', 'account_suspended');
@@ -188,6 +213,40 @@ async function handle(req, res) {
     }
     if (club.owner_user_id) addNotification({ clubId: club.id, userId: club.owner_user_id, type: 'member', title: '新的入团申请：' + user.name, body: (user.grade || '年级未填写') + ' · 等待审批。' });
     return send(res, 200, { ok: true, membership: { clubId: club.id, status: 'pending', clubName: club.name } });
+  }
+
+  if (method === 'GET' && path === '/club-applications/mine') {
+    const user = requireUser(req);
+    const row = findClubApplication('a.user_id = ? ORDER BY a.created_at DESC LIMIT 1', user.id);
+    return send(res, 200, { application: row ? clubApplicationView(row) : null });
+  }
+  if (method === 'POST' && path === '/club-applications') {
+    const user = requireUser(req);
+    rateLimit('club-apply:' + user.id, 5, 3600000);
+    if (user.role === 'platform') throw new HttpError(403, '平台管理员不能申请入驻跑团。', 'forbidden');
+    if (ownedClub(user.id)) throw new HttpError(409, '你的账号已经负责一个跑团了。', 'already_owner');
+    const pending = findClubApplication("a.user_id = ? AND a.status = 'pending'", user.id);
+    if (pending) throw new HttpError(409, '你已有一份入驻申请正在审核。', 'application_pending');
+    const body = await readBody(req);
+    const clubName = clampText(body.clubName || body.name, 60);
+    const school = clampText(body.school, 80);
+    const province = clampText(body.province, 20);
+    const city = clampText(body.city, 20);
+    const contact = clampText(body.contact, 60);
+    const description = clampText(body.description, 500);
+    const kind = body.kind === 'community' ? 'community' : 'school';
+    if (clubName.length < 2) throw new HttpError(400, '跑团名称至少 2 个字。');
+    if (school.length < 2) throw new HttpError(400, '请填写学校或单位名称。');
+    if (!province || !city) throw new HttpError(400, '请填写省份和城市。');
+    if (contact.length < 5) throw new HttpError(400, '请填写可联系的手机号或微信号。');
+    const duplicateClub = db.prepare('SELECT id FROM clubs WHERE lower(name) = lower(?) AND lower(school) = lower(?)').get(clubName, school);
+    const duplicateApplication = findClubApplication("a.status = 'pending' AND lower(a.club_name) = lower(?) AND lower(a.school) = lower(?)", clubName, school);
+    if (duplicateClub || duplicateApplication) throw new HttpError(409, '这个学校已经有同名跑团在运行或审核中。', 'duplicate_club');
+    const id = newId('app');
+    db.prepare(`INSERT INTO club_applications (id,user_id,club_name,school,province,city,kind,description,contact,status,created_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(id, user.id, clubName, school, province, city, kind, description, contact, 'pending', nowIso());
+    audit({ actor: user, action: 'club_application.create', target: clubName, detail: school + ' · ' + contact, ip: req.socket.remoteAddress });
+    return send(res, 201, { application: clubApplicationView(findClubApplication('a.id = ?', id)) });
   }
 
   if (method === 'GET' && path === '/me/memberships') {
@@ -531,6 +590,8 @@ async function handle(req, res) {
     const weeklyKm = db.prepare("SELECT COALESCE(SUM(distance_km),0) AS km FROM runs WHERE date >= ? AND visibility != 'private'").get(weekStart()).km;
     const pendingClubs = clubs.filter((club) => club.status === 'pending');
     const pendingUsers = db.prepare("SELECT COUNT(*) AS n FROM club_members WHERE status='pending'").get().n;
+    const pendingApplicationRows = db.prepare(CLUB_APPLICATION_SELECT + " WHERE a.status = 'pending' ORDER BY a.created_at ASC LIMIT 5").all();
+    const pendingApplications = db.prepare("SELECT COUNT(*) AS n FROM club_applications WHERE status = 'pending'").get().n;
     const cities = {};
     clubs.forEach((club) => {
       const city = club.city || '未填写';
@@ -560,6 +621,9 @@ async function handle(req, res) {
       if (action.startsWith('activity.')) return { type: 'content', title: '活动变更：' + target, detail: clubName || '社团内容' };
       if (action.startsWith('challenge.')) return { type: 'content', title: '挑战变更：' + target, detail: clubName || '社团内容' };
       if (action.startsWith('platform.club.')) return { type: 'club', title: '社团变更：' + target, detail: '平台治理' };
+      if (action === 'club_application.create') return { type: 'club', title: '新的入驻申请：' + target, detail: clubName || '待平台审核' };
+      if (action === 'platform.club_application.approve') return { type: 'club', title: '通过入驻申请：' + target, detail: '已开通社团' };
+      if (action === 'platform.club_application.reject') return { type: 'club', title: '退回入驻申请：' + target, detail: '平台审核' };
       return { type: 'system', title: action, detail: target || clubName || '系统操作' };
     };
     const activities = logRows.map((row) => {
@@ -569,10 +633,67 @@ async function handle(req, res) {
     return send(res, 200, {
       clubs: clubs.length, activeClubs: clubs.filter((club) => club.status === 'active').length, users,
       weeklyKm: Math.round(Number(weeklyKm) * 10) / 10, pendingClubs: pendingClubs.length,
-      pendingReports: 0, pendingUsers, highRiskReports: 0,
+      pendingReports: 0, pendingUsers, highRiskReports: 0, pendingApplications,
       pendingClubList: pendingClubs.map((club) => clubView(club)),
+      pendingApplicationList: pendingApplicationRows.map(clubApplicationView),
       pendingReportList: [], weeklyTrend: days.map(({ label, km }) => ({ label, km })), cities: Object.values(cities).sort((a, b) => b.users - a.users || b.clubs - a.clubs), activities,
     });
+  }
+  if (method === 'GET' && path === '/platform/club-applications') {
+    requirePlatform(req);
+    const status = url.searchParams.get('status') || 'all';
+    const rows = ['pending', 'approved', 'rejected'].includes(status)
+      ? db.prepare(CLUB_APPLICATION_SELECT + ' WHERE a.status = ? ORDER BY a.created_at DESC').all(status)
+      : db.prepare(CLUB_APPLICATION_SELECT + " ORDER BY CASE a.status WHEN 'pending' THEN 0 ELSE 1 END, a.created_at DESC").all();
+    return send(res, 200, rows.map(clubApplicationView));
+  }
+  if (method === 'POST' && parts[0] === 'platform' && parts[1] === 'club-applications' && parts.length === 4 && parts[3] === 'review') {
+    const actor = requirePlatform(req);
+    const row = findClubApplication('a.id = ?', parts[2]);
+    if (!row) throw new HttpError(404, '入驻申请不存在。', 'not_found');
+    if (row.status !== 'pending') throw new HttpError(409, '这份申请已经处理过了。', 'already_reviewed');
+    const body = await readBody(req);
+    const decision = String(body.decision || '');
+    const reviewNote = clampText(body.reviewNote, 300);
+
+    if (decision === 'reject') {
+      const note = reviewNote || '资料还不完整，请补充后重新提交。';
+      db.prepare("UPDATE club_applications SET status='rejected', review_note=?, reviewed_by=?, reviewed_at=? WHERE id=?").run(note, actor.id, nowIso(), row.id);
+      const membership = db.prepare("SELECT club_id FROM club_members WHERE user_id = ? AND status = 'active' ORDER BY joined_at ASC LIMIT 1").get(row.user_id);
+      if (membership) addNotification({ clubId: membership.club_id, userId: row.user_id, type: 'member', title: '跑团入驻申请未通过', body: note });
+      audit({ actor, action: 'platform.club_application.reject', target: row.club_name, detail: note, ip: req.socket.remoteAddress });
+      return send(res, 200, { application: clubApplicationView(findClubApplication('a.id = ?', row.id)) });
+    }
+
+    if (decision !== 'approve') throw new HttpError(400, '审核结果不正确。');
+    const applicant = db.prepare('SELECT * FROM users WHERE id = ?').get(row.user_id);
+    if (!applicant || applicant.status !== 'active') throw new HttpError(400, '申请人的账号当前不可用。', 'applicant_unavailable');
+    if (ownedClub(applicant.id)) throw new HttpError(409, '申请人已经负责一个跑团了。', 'already_owner');
+    const duplicate = db.prepare('SELECT id FROM clubs WHERE lower(name) = lower(?) AND lower(school) = lower(?)').get(row.club_name, row.school);
+    if (duplicate) throw new HttpError(409, '已经有同名跑团在运行。', 'duplicate_club');
+    const clubId = newId('club');
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.prepare('INSERT INTO clubs (id,name,school,province,city,kind,description,status,owner_user_id,verified,guardian_consent,grade_options,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
+        .run(clubId, row.club_name, row.school, row.province, row.city, row.kind, row.description, 'active', applicant.id, 1, 1, JSON.stringify(['初三', '高一', '高二', '高三', '大学/其他']), nowIso());
+      const existing = membershipFor(applicant.id, clubId);
+      if (existing) {
+        db.prepare("UPDATE club_members SET status='active', role='owner', reviewed_at=?, review_note='' WHERE id=?").run(nowIso(), existing.id);
+      } else {
+        db.prepare(`INSERT INTO club_members (id,club_id,user_id,status,role,note,joined_at,reviewed_at,review_note,last_active_at)
+          VALUES (?,?,?,?,?,?,?,?,?,?)`).run(newId('mem'), clubId, applicant.id, 'active', 'owner', '', nowIso(), nowIso(), '', nowIso());
+      }
+      db.prepare("UPDATE club_members SET status='removed', reviewed_at=?, review_note='已转为新跑团负责人' WHERE user_id=? AND status='active' AND club_id<>?").run(nowIso(), applicant.id, clubId);
+      db.prepare("UPDATE users SET role='owner', last_active_at=? WHERE id=?").run(nowIso(), applicant.id);
+      db.prepare("UPDATE club_applications SET status='approved', review_note=?, reviewed_by=?, reviewed_at=?, created_club_id=? WHERE id=?").run(reviewNote, actor.id, nowIso(), clubId, row.id);
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+    addNotification({ clubId, userId: applicant.id, type: 'member', title: '跑团入驻申请已通过', body: '你现在是「' + row.club_name + '」的负责人，可以登录管理后台审批成员、发布活动。' });
+    audit({ clubId, actor, action: 'platform.club_application.approve', target: row.club_name, detail: '申请人 ' + applicant.name + ' 已转为负责人', ip: req.socket.remoteAddress });
+    return send(res, 200, { application: clubApplicationView(findClubApplication('a.id = ?', row.id)), club: clubView(db.prepare('SELECT * FROM clubs WHERE id = ?').get(clubId)) });
   }
   if (method === 'GET' && path === '/platform/clubs') {
     requirePlatform(req);
@@ -618,14 +739,21 @@ async function handle(req, res) {
   }
   if (method === 'GET' && path === '/platform/users') {
     requirePlatform(req);
-    const rows = db.prepare(`SELECT u.*, m.club_id, m.status AS member_status, m.role AS member_role, c.name AS club_name, c.guardian_consent AS club_guardian_consent
-      FROM users u LEFT JOIN club_members m ON m.user_id = u.id LEFT JOIN clubs c ON c.id = m.club_id WHERE u.role != 'platform' ORDER BY u.created_at DESC`).all();
-    return send(res, 200, rows.map((row) => ({
-      id: row.id, name: row.name, username: row.username, clubId: row.club_id || '', clubName: row.club_name || '',
-      grade: row.grade, ageGroup: '未填写', gender: row.gender || '未填写', role: row.member_role || 'member',
-      status: row.status === 'active' ? 'active' : 'suspended', joinedAt: row.created_at, lastActiveAt: row.last_active_at,
-      weeklyKm: row.club_id ? kmForHelper(row.id, row.club_id, weekStart()) : 0, totalKm: row.club_id ? kmForHelper(row.id, row.club_id) : 0, guardianConsent: Boolean(row.club_guardian_consent), riskFlags: [],
-    })));
+    const rows = db.prepare("SELECT * FROM users WHERE role != 'platform' ORDER BY created_at DESC").all();
+    const membershipStmt = db.prepare(`SELECT m.club_id, m.status, m.role, m.joined_at, c.name AS club_name, c.guardian_consent AS club_guardian_consent
+      FROM club_members m LEFT JOIN clubs c ON c.id = m.club_id WHERE m.user_id = ?
+      ORDER BY CASE m.status WHEN 'active' THEN 0 WHEN 'pending' THEN 1 ELSE 2 END, m.joined_at DESC`);
+    return send(res, 200, rows.map((row) => {
+      const memberships = membershipStmt.all(row.id);
+      const primary = memberships.find((item) => item.status === 'active') || memberships[0];
+      const clubId = primary?.club_id || '';
+      return {
+        id: row.id, name: row.name, username: row.username, clubId, clubName: primary?.club_name || '',
+        grade: row.grade, ageGroup: '未填写', gender: row.gender || '未填写', role: primary?.role || 'member',
+        status: row.status === 'active' ? 'active' : 'suspended', joinedAt: row.created_at, lastActiveAt: row.last_active_at,
+        weeklyKm: clubId ? kmForHelper(row.id, clubId, weekStart()) : 0, totalKm: clubId ? kmForHelper(row.id, clubId) : 0, guardianConsent: Boolean(primary?.club_guardian_consent), riskFlags: [],
+      };
+    }));
   }
   if (method === 'GET' && path === '/platform/records') {
     requirePlatform(req);

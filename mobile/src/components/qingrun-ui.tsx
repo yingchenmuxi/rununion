@@ -167,11 +167,17 @@ export function ListRow({
   );
 }
 
-export function AppHeader({ title, subtitle, right }: { title: string; subtitle?: string; right?: ReactNode }) {
+export function AppHeader({ title, subtitle, right, onBack }: { title: string; subtitle?: string; right?: ReactNode; onBack?: () => void }) {
   return (
     <View style={styles.appHeader}>
       <View style={styles.appHeaderText}>
-        <Text style={styles.appHeaderKicker}>青跑团</Text>
+        {onBack ? (
+          <Pressable accessibilityRole="button" onPress={onBack} hitSlop={10}>
+            <Text style={styles.appHeaderBack}>‹ 返回</Text>
+          </Pressable>
+        ) : (
+          <Text style={styles.appHeaderKicker}>青跑团</Text>
+        )}
         <Text style={styles.appHeaderTitle}>{title}</Text>
         {subtitle ? <Text style={styles.appHeaderSubtitle}>{subtitle}</Text> : null}
       </View>
@@ -282,6 +288,7 @@ const styles = StyleSheet.create({
   appHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, marginBottom: space.lg },
   appHeaderText: { flex: 1 },
   appHeaderKicker: { fontSize: 11, fontWeight: '800', color: colors.brand, letterSpacing: 1.5, marginBottom: 4 },
+  appHeaderBack: { alignSelf: 'flex-start', fontSize: 12, fontWeight: '800', color: colors.brand, marginBottom: 8 },
   appHeaderTitle: { fontSize: 28, fontWeight: '800', color: colors.ink, letterSpacing: 0.2 },
   appHeaderSubtitle: { fontSize: 12, lineHeight: 18, color: colors.muted, marginTop: 4 },
   demoNote: { fontSize: 10, color: colors.muted, textAlign: 'center', marginTop: space.xxl, marginBottom: space.sm },

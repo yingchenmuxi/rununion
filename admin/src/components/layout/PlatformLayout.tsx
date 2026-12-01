@@ -55,7 +55,7 @@ export function PlatformLayout() {
             <Icon name="shield" size={16} />
             <span>平台数据来自社团服务器的真实记录</span>
           </div>
-          <div className="sidebar-version">V0.3 · 平台治理</div>
+          <div className="sidebar-version">V0.4 · 平台治理</div>
         </div>
       </aside>
 

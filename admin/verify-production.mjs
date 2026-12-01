@@ -53,6 +53,24 @@ if (pending.length === 0) {
 const health = await api('/health');
 check('测试库有 1 个待审批成员', pending.length === 1, 'pending=' + pending.map((m) => m.name).join(','));
 const pendingName = pending[0]?.name || '';
+const stamp = Date.now().toString().slice(-6);
+
+async function createApplicant(label, suffix) {
+  const username = 'ap' + stamp + suffix;
+  const reg = await api('/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: '入驻申请人' + suffix, username, password: 'Test@2026', grade: '高一' }) });
+  if (!reg.body?.user?.id) throw new Error('applicant register failed: ' + JSON.stringify(reg.body));
+  const club = ((await api('/clubs')).body || [])[0];
+  await api('/clubs/' + club.id + '/join', { method: 'POST', headers: { ...auth(reg.body.token), 'Content-Type': 'application/json' }, body: JSON.stringify({ note: '申请入驻验收' }) });
+  const approvedMember = await api('/members/' + reg.body.user.id, { method: 'PATCH', headers: { ...auth(ownerToken), 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'active' }) });
+  const clubName = '入驻' + label + stamp;
+  const application = await api('/club-applications', { method: 'POST', headers: { ...auth(reg.body.token), 'Content-Type': 'application/json' }, body: JSON.stringify({ clubName, school: '验收中学', province: '北京', city: '北京', kind: 'school', description: '浏览器验收入驻申请', contact: '138' + stamp }) });
+  return { token: reg.body.token, userId: reg.body.user.id, username, clubName, applicationId: application.body?.application?.id, memberStatus: approvedMember.status, applicationStatus: application.status, applicationBody: application.body };
+}
+
+const applicantA = await createApplicant('A', '1');
+const applicantB = await createApplicant('B', '2');
+check('创建入驻申请 A', applicantA.applicationStatus === 201, applicantA.applicationBody?.application?.clubName || '');
+check('创建入驻申请 B', applicantB.applicationStatus === 201, applicantB.applicationBody?.application?.clubName || '');
 
 const browser = spawn(EDGE, [
   '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
@@ -123,6 +141,8 @@ async function screenshot(name) {
 }
 const setInput = (selector, value) => evaluate('(() => { const el=document.querySelector(' + JSON.stringify(selector) + '); if(!el) return {ok:false}; const setter=Object.getOwnPropertyDescriptor(el.constructor.prototype,"value")?.set||Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,"value").set; setter.call(el,' + JSON.stringify(value) + '); el.dispatchEvent(new Event("input",{bubbles:true})); el.dispatchEvent(new Event("change",{bubbles:true})); return {ok:true,value:el.value}; })()');
 const clickButton = (text) => evaluate('(() => { const el=[...document.querySelectorAll("button")].find((node)=>node.innerText.trim()===' + JSON.stringify(text) + '); if(!el) return false; el.click(); return true; })()');
+const clickTab = (text) => evaluate('(() => { const el=[...document.querySelectorAll("button")].find((node)=>node.innerText.trim().startsWith(' + JSON.stringify(text) + ')); if(!el) return false; el.click(); return true; })()');
+const clickRowButton = (rowText, buttonText) => evaluate('(() => { const row=[...document.querySelectorAll("tr")].find((node)=>node.innerText.includes(' + JSON.stringify(rowText) + ')); if(!row) return false; const button=[...row.querySelectorAll("button")].find((node)=>node.innerText.trim()===' + JSON.stringify(buttonText) + '); if(!button) return false; button.click(); return true; })()');
 const clearSession = () => evaluate("localStorage.removeItem('qingrun.admin.token.v1'); localStorage.removeItem('qingrun.admin.session.v1');");
 
 await send('Page.enable');
@@ -197,7 +217,38 @@ check('平台后台登录', await login('admin@qingrun.club', ADMIN_PASSWORD, '�
 const platformBody = await bodyText();
 check('平台总览显示真实社团数', platformBody.includes(ownerClub) || /入驻社团[\s\S]{0,80}[1-9]/.test(platformBody), platformBody.slice(0, 320));
 check('平台总览不再自称空状态', !platformBody.includes('当前为空状态'), platformBody.slice(0, 320));
+check('平台总览显示待审核入驻', platformBody.includes('待审核入驻') && (platformBody.includes(applicantA.clubName) || platformBody.includes(applicantB.clubName)), platformBody.slice(0, 500));
 await screenshot('05-platform-overview');
+
+await navigate(ADMIN + '/platform/applications');
+await sleep(1400);
+const applicationPageBody = await bodyText();
+check('入驻申请页加载', applicationPageBody.includes('入驻申请') && applicationPageBody.includes('份申请待审核'), applicationPageBody.slice(0, 200));
+check('平台能看到待审核入驻申请', applicationPageBody.includes(applicantA.clubName) && applicationPageBody.includes(applicantB.clubName), applicationPageBody.slice(0, 400));
+await screenshot('05b-platform-applications');
+
+check('通过申请弹窗打开', (await clickRowButton(applicantA.clubName, '通过')) && await waitForText('通过这份入驻申请', 6000), (await bodyText()).slice(-260));
+check('通过弹窗显示申请人', (await bodyText()).includes('入驻申请人1'), (await bodyText()).slice(-300));
+await clickButton('通过并开通社团');
+check('入驻申请开通成功并显示结果', await waitForText('社团已开通', 10000), (await bodyText()).slice(-400));
+await screenshot('05c-platform-application-approved');
+await clickButton('知道了');
+await sleep(1300);
+check('已通过申请移出待审核', !(await bodyText()).includes(applicantA.clubName), (await bodyText()).slice(0, 300));
+const applicantAMe = await api('/auth/me', { headers: auth(applicantA.token) });
+check('申请人原账号升级为负责人', applicantAMe.body?.user?.role === 'owner' && applicantAMe.body?.user?.clubName === applicantA.clubName, JSON.stringify(applicantAMe.body?.user || {}).slice(0, 260));
+
+check('退回申请弹窗打开', (await clickRowButton(applicantB.clubName, '退回')) && await waitForText('退回入驻申请', 6000), (await bodyText()).slice(-240));
+await setInput('#review-note', '请补充指导老师和场地说明。');
+await clickButton('确认退回');
+check('退回申请成功提示', await waitForText('已退回申请', 8000), (await bodyText()).slice(-260));
+await sleep(1200);
+check('已退回申请移出待审核', !(await bodyText()).includes(applicantB.clubName), (await bodyText()).slice(0, 300));
+await clickTab('已退回');
+await sleep(1200);
+const rejectedBody = await bodyText();
+check('已退回筛选显示申请与原因', rejectedBody.includes(applicantB.clubName) && rejectedBody.includes('请补充指导老师'), rejectedBody.slice(0, 400));
+await screenshot('05d-platform-application-rejected');
 
 await navigate(ADMIN + '/platform/clubs');
 await sleep(1200);
@@ -205,7 +256,6 @@ const clubsBody = await bodyText();
 check('平台社团列表含真实社团', clubsBody.includes(ownerClub), clubsBody.slice(0, 300));
 await screenshot('06-platform-clubs');
 
-const stamp = Date.now().toString().slice(-6);
 const newClubName = '验收社团' + stamp;
 const newOwnerEmail = 'owner' + stamp + '@example.com';
 check('新增社团弹窗打开', (await clickButton('新增社团')) && await waitForText('负责人邮箱', 6000), (await bodyText()).slice(-260));
@@ -244,6 +294,9 @@ const systemBody = await bodyText();
 check('平台系统页加载审计日志', /审计|操作|日志/.test(systemBody) && systemBody.length > 100, systemBody.slice(0, 260));
 await screenshot('09-platform-system');
 
+check('无前端异常', consoleErrors.length === 0, consoleErrors.join(' | ').slice(0, 400));
+const errorsBeforePassword = consoleErrors.length;
+
 const newAdminPassword = 'Changed@' + stamp;
 check('修改密码弹窗打开', (await clickButton('修改密码')) && await waitForText('保存新密码', 6000), (await bodyText()).slice(-240));
 await setInput('#password-current', ADMIN_PASSWORD);
@@ -257,7 +310,8 @@ check('新密码可登录平台后台', changedLogin.status === 200 && changedLo
 const revert = await api('/auth/password', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + changedLogin.body.token }, body: JSON.stringify({ currentPassword: newAdminPassword, newPassword: ADMIN_PASSWORD }) });
 check('平台密码已恢复测试默认值', revert.status === 200, JSON.stringify(revert.body).slice(0, 160));
 
-check('无前端异常', consoleErrors.length === 0, consoleErrors.join(' | ').slice(0, 400));
+const passwordErrors = consoleErrors.slice(errorsBeforePassword);
+check('修改密码后仅出现预期的登录失效提示', passwordErrors.every((item) => item.includes('ApiError: 请先登录。')), passwordErrors.join(' | ').slice(0, 400));
 
 const passed = checks.filter((item) => item.pass).length;
 console.log('\nRESULT ' + passed + '/' + checks.length);

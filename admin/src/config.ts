@@ -27,6 +27,7 @@ export const PLATFORM_NAME = '青跑团 · 平台总后台';
 export const PLATFORM_NAV_ITEMS: NavItem[] = [
   { to: '/platform', label: '总览', icon: 'home', description: '全平台今天怎么样' },
   { to: '/platform/clubs', label: '学校与社团', icon: 'users', description: '入驻、审核与运营状态' },
+  { to: '/platform/applications', label: '入驻申请', icon: 'send', description: '审核学校与社区跑团入驻' },
   { to: '/platform/users', label: '全部用户', icon: 'user', description: '成员、负责人和账号状态' },
   { to: '/platform/content', label: '内容与活动', icon: 'megaphone', description: '公告、文章、活动与挑战' },
   { to: '/platform/records', label: '跑步记录', icon: 'activity', description: '查看与更正异常记录' },

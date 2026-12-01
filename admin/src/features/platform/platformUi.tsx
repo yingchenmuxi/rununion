@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Badge } from '../../components/ui/primitives';
 import { Icon } from '../../components/ui/Icon';
 import type {
+  ClubApplicationStatus,
   PlatformClubStatus,
   PlatformContentStatus,
   PlatformContentType,
@@ -21,6 +22,12 @@ const clubStatus: Record<PlatformClubStatus, { label: string; tone: Tone }> = {
   pending: { label: '待审核', tone: 'gold' },
   paused: { label: '已暂停', tone: 'coral' },
   rejected: { label: '未通过', tone: 'gray' },
+};
+
+const applicationStatus: Record<ClubApplicationStatus, { label: string; tone: Tone }> = {
+  pending: { label: '待审核', tone: 'gold' },
+  approved: { label: '已通过', tone: 'green' },
+  rejected: { label: '已退回', tone: 'gray' },
 };
 
 const userStatus: Record<PlatformUserStatus, { label: string; tone: Tone }> = {
@@ -77,6 +84,11 @@ export const visibilityLabels: Record<RecordVisibility, string> = {
 
 export function ClubStatusBadge({ status }: { status: PlatformClubStatus }) {
   const meta = clubStatus[status];
+  return <Badge tone={meta.tone}>{meta.label}</Badge>;
+}
+
+export function ClubApplicationStatusBadge({ status }: { status: ClubApplicationStatus }) {
+  const meta = applicationStatus[status];
   return <Badge tone={meta.tone}>{meta.label}</Badge>;
 }
 

@@ -1,11 +1,14 @@
 import type { PlatformRepository } from './platformRepository';
 import { PLATFORM_DISPLAY_NAME } from './mock/mockData';
 import type {
+  ClubApplicationReviewInput,
+  ClubApplicationReviewResult,
   ClubSettingsInput,
   NewPlatformAccountInput,
   PlatformAccount,
   PlatformAuditLog,
   PlatformClub,
+  PlatformClubApplication,
   PlatformClubStatus,
   PlatformContentItem,
   PlatformContentStatus,
@@ -84,10 +87,12 @@ export class MockPlatformRepository implements PlatformRepository {
       users: this.clubs.reduce((sum, club) => sum + club.memberCount, 0),
       weeklyKm: Number(this.clubs.reduce((sum, club) => sum + club.weeklyKm, 0).toFixed(1)),
       pendingClubs: pendingClubList.length,
+      pendingApplications: 0,
       pendingReports: pendingReportList.length,
       pendingUsers: this.users.filter((user) => user.status === 'pending').length,
       highRiskReports: pendingReportList.filter((report) => report.priority === 'high').length,
       pendingClubList,
+      pendingApplicationList: [],
       pendingReportList,
       weeklyTrend: [],
       cities: [],
@@ -97,6 +102,15 @@ export class MockPlatformRepository implements PlatformRepository {
 
   async createClub(): Promise<never> {
     throw new Error('演示数据源不支持新增社团，请切换到 API 数据源。');
+  }
+
+  async listClubApplications(): Promise<PlatformClubApplication[]> {
+    await wait();
+    return [];
+  }
+
+  async reviewClubApplication(_id: string, _input: ClubApplicationReviewInput): Promise<ClubApplicationReviewResult> {
+    throw new Error('演示数据源不支持审核入驻申请，请切换到 API 数据源。');
   }
 
   async listClubs(): Promise<PlatformClub[]> {

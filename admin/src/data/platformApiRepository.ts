@@ -1,4 +1,6 @@
 import type {
+  ClubApplicationReviewInput,
+  ClubApplicationReviewResult,
   ClubSettingsInput,
   CreatedPlatformClub,
   NewPlatformAccountInput,
@@ -6,6 +8,7 @@ import type {
   PlatformAccount,
   PlatformAuditLog,
   PlatformClub,
+  PlatformClubApplication,
   PlatformClubStatus,
   PlatformContentItem,
   PlatformContentStatus,
@@ -38,6 +41,14 @@ export const apiPlatformRepository: PlatformRepository = {
 
   createClub(input: NewPlatformClubInput): Promise<CreatedPlatformClub> {
     return apiPost<CreatedPlatformClub>('/platform/clubs', input);
+  },
+
+  listClubApplications(): Promise<PlatformClubApplication[]> {
+    return apiGet<PlatformClubApplication[]>('/platform/club-applications');
+  },
+
+  reviewClubApplication(id: string, input: ClubApplicationReviewInput): Promise<ClubApplicationReviewResult> {
+    return apiPost<ClubApplicationReviewResult>('/platform/club-applications/' + encodeURIComponent(id) + '/review', input);
   },
 
   async getClub(id: string): Promise<PlatformClub | null> {

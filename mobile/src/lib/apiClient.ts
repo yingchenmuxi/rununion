@@ -1,6 +1,7 @@
 import { authHeaders, clearToken } from '@/lib/session';
 
 export const API_BASE = (process.env.EXPO_PUBLIC_ACTIVITY_API || 'http://127.0.0.1:8090/api').replace(/\/$/, '');
+export const ADMIN_URL = (process.env.EXPO_PUBLIC_ADMIN_URL || 'https://admin.rununion.club').replace(/\/$/, '');
 
 export class ApiError extends Error {
   status: number;

@@ -47,6 +47,34 @@ export type ClubSummary = {
   gradeOptions: string[];
 };
 
+export type ClubApplicationStatus = 'pending' | 'approved' | 'rejected';
+
+export type ClubApplication = {
+  id: string;
+  status: ClubApplicationStatus;
+  clubName: string;
+  school: string;
+  province: string;
+  city: string;
+  kind: 'school' | 'community';
+  description: string;
+  contact: string;
+  reviewNote: string;
+  reviewedAt: string | null;
+  createdAt: string;
+  clubId: string | null;
+};
+
+export type ClubApplicationInput = {
+  clubName: string;
+  school: string;
+  province: string;
+  city: string;
+  kind: 'school' | 'community';
+  description: string;
+  contact: string;
+};
+
 export type RegisterInput = {
   name: string;
   username: string;
@@ -90,4 +118,15 @@ export function joinClub(clubId: string, note = '') {
 
 export function listMyMemberships() {
   return apiRequest<Membership[]>('/me/memberships');
+}
+
+export function getMyClubApplication() {
+  return apiRequest<{ application: ClubApplication | null }>('/club-applications/mine');
+}
+
+export function applyForClub(input: ClubApplicationInput) {
+  return apiRequest<{ application: ClubApplication }>('/club-applications', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
 }

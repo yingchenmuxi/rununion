@@ -52,7 +52,7 @@ export function LoginPage() {
         </ul>
         <div className="login-intro-foot">
           <span>青跑团 · 青少年长跑公益生态</span>
-          <span>V0.3 · 多社团 · 真实数据</span>
+          <span>V0.4 · 多社团 · 公开入驻</span>
         </div>
       </section>
 

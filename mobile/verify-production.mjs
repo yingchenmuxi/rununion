@@ -50,6 +50,8 @@ async function api(path, options = {}, token) {
 // Production E2E must create its own fixtures on a fresh package database.
 const OWNER_ACCOUNT = process.env.OWNER_ACCOUNT || 'owner@qingrun.club';
 const OWNER_PASSWORD = process.env.OWNER_PASSWORD || 'Owner@2026';
+const ADMIN_ACCOUNT = process.env.ADMIN_ACCOUNT || 'admin@qingrun.club';
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'Admin@2026';
 const owner = await api('/auth/login', { method: 'POST', body: { account: OWNER_ACCOUNT, password: OWNER_PASSWORD, admin: true } });
 if (!owner.body?.token) throw new Error('OWNER_LOGIN_FAILED ' + owner.status + ' ' + JSON.stringify(owner.body));
 const ownerToken = owner.body.token;
@@ -219,6 +221,47 @@ check('全部标记已读', await clickText('全部已读'), '');
 t = await waitText('已全部读完', 10000);
 check('消息已读状态更新', t.includes('已全部读完'), t.slice(0, 120));
 await shot('11-notifications');
+
+// Public club application: any logged-in member can apply, platform approval promotes the same account.
+const applyClubName = '入驻跑团' + suffix;
+await send('Page.navigate', { url: BASE }); await sleep(3000);
+await waitText('你好，' + NAME, 15000);
+await clickText('跑团');
+await waitText('全部跑团', 12000);
+await shot('12-school-apply-entry');
+check('跑团页显示自助入驻入口', (await bodyText()).includes('全国跑团入驻') && (await bodyText()).includes('申请入驻'), (await bodyText()).slice(0, 260));
+check('打开入驻申请', await clickText('申请入驻'), '');
+t = await waitText('提交入驻申请', 12000);
+check('入驻申请表单加载', t.includes('申请入驻') && t.includes('用 @' + USERNAME + ' 这个账号申请'), t.slice(0, 220));
+await setByPlaceholder('例如：康福外国语学校长跑社', applyClubName);
+await setByPlaceholder('例如：康福外国语学校', '验收中学');
+await setByPlaceholder('手机号或微信号，方便平台联系你', '138' + suffix);
+await setByPlaceholder('日常怎么跑、大概多少人、一般在哪里活动（选填）', '移动端生产验收提交的入驻申请。');
+await shot('13-club-apply-filled');
+check('提交入驻申请', await clickText('提交入驻申请'), '');
+t = await waitText('入驻申请审核中', 12000);
+check('入驻申请进入审核中', t.includes('审核中') && t.includes(applyClubName), t.slice(0, 240));
+
+const platform = await api('/auth/login', { method: 'POST', body: { account: ADMIN_ACCOUNT, password: ADMIN_PASSWORD, admin: true } });
+if (!platform.body?.token) throw new Error('PLATFORM_LOGIN_FAILED ' + platform.status);
+const platformToken = platform.body.token;
+const pendingApps = await api('/platform/club-applications?status=pending', {}, platformToken);
+const applyRow = (pendingApps.body || []).find((item) => item.clubName === applyClubName);
+check('后台能看到入驻申请', Boolean(applyRow), applyRow ? applyRow.status : 'missing');
+const review = applyRow ? await api('/platform/club-applications/' + applyRow.id + '/review', { method: 'POST', body: { decision: 'approve' } }, platformToken) : { status: 0 };
+check('平台审核通过入驻申请', review.status === 200 && review.body?.club?.name === applyClubName, JSON.stringify(review.body).slice(0, 200));
+
+await send('Page.navigate', { url: BASE + 'club-apply' }); await sleep(3000);
+t = await waitText('入驻申请已通过', 12000);
+check('移动端显示入驻已通过', t.includes('入驻申请已通过') && t.includes(applyClubName), t.slice(0, 240));
+await shot('14-club-apply-approved');
+check('刷新账号状态', await clickText('刷新账号状态'), '');
+await waitText('账号状态已刷新', 12000);
+await send('Page.navigate', { url: BASE }); await sleep(3000);
+t = await waitText('你好，' + NAME, 15000);
+check('申请人原账号进入负责人跑团', t.includes(applyClubName) && !t.includes('还没有加入跑团'), t.slice(0, 220));
+const ownerLogin = await api('/auth/login', { method: 'POST', body: { account: USERNAME, password: PASSWORD, admin: true } });
+check('申请人可用原密码登录负责人后台', ownerLogin.status === 200 && ownerLogin.body?.user?.role === 'owner' && ownerLogin.body?.user?.clubName === applyClubName, JSON.stringify(ownerLogin.body?.user || {}).slice(0, 240));
 
 console.log('USERNAME::' + USERNAME);
 console.log('ERRORS::' + JSON.stringify(errors.slice(0, 6)));

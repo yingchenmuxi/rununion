@@ -235,7 +235,8 @@ export function PlatformClubsPage() {
             <Field label="负责人"><strong>{created.owner.name}</strong></Field>
             <Field label="登录邮箱"><strong>{created.owner.email}</strong></Field>
             <Field label="初始密码"><strong>{created.initialPassword}</strong></Field>
-            <Field label="后台地址"><strong>http://127.0.0.1:8081</strong></Field>
+            <Field label="后台地址"><strong>https://admin.rununion.club</strong></Field>
+            <Field label="本机备用"><span>http://127.0.0.1:8081（服务器本机）</span></Field>
             <Field label="下一步"><span>负责人登录后可审批成员、发布活动、生成邀请码；首次登录后请尽快修改密码。</span></Field>
           </div>
         ) : null}

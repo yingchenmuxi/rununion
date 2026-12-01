@@ -201,7 +201,7 @@ export default function ProfileScreen() {
         <Divider />
         <ListRow glyph="信" title="意见反馈" subtitle="帮助我们把青跑团做得更稳" onPress={() => notify('意见反馈：当前版本暂未开放')} />
         <Divider />
-        <ListRow glyph="青" title="关于青跑团" subtitle="v0.2 · 公益长跑成长平台" onPress={() => notify('青跑团 v0.2')} />
+        <ListRow glyph="青" title="关于青跑团" subtitle="v0.4 · 多社团长跑平台" onPress={() => notify('青跑团 v0.4')} />
       </Card>
 
       <PrimaryButton

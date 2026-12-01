@@ -15,6 +15,7 @@ import { ActivityDetailPage } from './features/activities/ActivityDetailPage';
 import { RecordsPage } from './features/records/RecordsPage';
 import { PlatformOverviewPage } from './features/platform/PlatformOverviewPage';
 import { PlatformClubsPage } from './features/platform/PlatformClubsPage';
+import { PlatformApplicationsPage } from './features/platform/PlatformApplicationsPage';
 import { PlatformClubDetailPage } from './features/platform/PlatformClubDetailPage';
 import { PlatformUsersPage } from './features/platform/PlatformUsersPage';
 import { PlatformUserDetailPage } from './features/platform/PlatformUserDetailPage';
@@ -48,6 +49,7 @@ export function App() {
               <Route element={<PlatformLayout />}>
                 <Route index element={<PlatformOverviewPage />} />
                 <Route path="clubs" element={<PlatformClubsPage />} />
+                <Route path="applications" element={<PlatformApplicationsPage />} />
                 <Route path="clubs/:clubId" element={<PlatformClubDetailPage />} />
                 <Route path="users" element={<PlatformUsersPage />} />
                 <Route path="users/:userId" element={<PlatformUserDetailPage />} />
